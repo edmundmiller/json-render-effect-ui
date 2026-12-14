@@ -2,4 +2,6 @@ node_modules/
 dist/*
 !dist/index.js
 !dist/index.d.ts
+!dist/catalog.js
+!dist/catalog.d.ts
 .amp/

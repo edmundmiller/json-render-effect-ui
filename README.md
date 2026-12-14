@@ -3,10 +3,26 @@
 This package maps json-render components to `effect/ui/html` views. It uses the host's model and messages. It creates no store, subscriptions or commands.
 
 ```sh
-pnpm add github:edmundmiller/json-render-effect-ui
+pnpm add json-render-effect-ui
 ```
 
 Import `renderer` and `streamSpec` from `json-render-effect-ui`. Git installs use the checked-in JavaScript and declarations, so run `npm run build` and commit both outputs with source changes.
+
+## Start with four components
+
+The optional catalog defines props for `Card`, `Section`, `Button` and `Text`. Supply the views and messages inside your Effect UI view:
+
+```ts
+import { renderer } from 'json-render-effect-ui'
+import { starterCatalog } from 'json-render-effect-ui/catalog'
+
+const ui = renderer(starterCatalog.data.components, {
+  Card: ({ title }, { children }) => h.article.children([h.h2.children([title]), ...children]),
+  Section: (_, { children }) => h.section.children(children),
+  Button: ({ label }, { action }) => h.button.on('click', action('press')).children([label]),
+  Text: ({ text }) => h.p.children([text]),
+}, { actions: { reset: Message.ResetTeam() } })
+```
 
 ## Run the demo
 
@@ -76,8 +92,25 @@ ui.tree({
 
 `$bindItem` supplies the value and a path such as `bindings.value === '/teams/2/name'`. Use `{ $item: 'name' }` for a read-only value, `{ $item: '' }` for the whole item and `{ $index: true }` for its zero-based index. A nested repeat can use `statePath: { $item: 'members' }`. Give each item a unique `key` field to preserve row identity on reorder. Otherwise the renderer uses the index.
 
-In **action params**, `{ $item: 'id' }` gives the state path `/teams/2/id`, even when the **prop** would read `team-3`. This follows the [React renderer](https://github.com/vercel-labs/json-render/blob/main/packages/react/src/renderer.tsx) and Vue renderer, which both use core's `resolveActionParam`. To send the ID as a value, pass `params: { index: { $index: true } }` and look up `teams[z.number().parse(index)]!.id` in the same projection used to render the list.
+In **action params**, `$item` resolves to a state path. In **props**, it reads the value. Like [React](https://github.com/vercel-labs/json-render/blob/main/packages/react/src/renderer.tsx) and [Vue](https://github.com/vercel-labs/json-render/blob/main/packages/vue/src/renderer.ts), this renderer uses core's `resolveActionParam`. To look up a row, pass `$index` and read from the same model used to render the list:
+
+```ts
+// A child of the /teams repeat. For the third team, label is 'team-3'.
+const selectButton = {
+  type: 'Button', props: { label: { $item: 'id' } },
+  on: { press: { action: 'select', params: { path: { $item: 'id' }, index: { $index: true } } } },
+}
+
+const actions: Actions<typeof Message.Type> = {
+  select: ({ path, index }) => {
+    // path is '/teams/2/id' and index is 2.
+    const team = model.teams[z.number().int().parse(index)]
+    if (!team) throw new Error(`Missing team at ${path}`)
+    return Message.Selected({ id: team.id })
+  },
+}
+```
 
 Tree elements honor `visible`. An item condition on the outer repeat, such as `visible: { $item: 'active' }`, filters rows without renumbering their indices or binding paths.
 
-`npm run check` checks types, `npm test` runs the Effect UI scene, `npm run build` produces the ESM package and declarations, and `npm run demo` builds the standalone example. The prototype targets Reindeer's exact Effect 4.2.0 and core 0.23.1 versions.
+`npm run check` checks types, `npm test` runs the Effect UI scene, `npm run build` produces the ESM package and declarations, and `npm run demo` builds the standalone example. The package requires Effect 4.2 or later, core 0.23.1 and Zod ^4.3.6.
