@@ -64,6 +64,7 @@ function prepare<M>(binding: ActionBinding, actions: Actions<M>, ctx: PropResolu
 type Context<M> = {
   loading: boolean
   children: View.Content<M>[]
+  annotation: (name: string) => unknown
   bindings: Record<string, string>
   action: (event: string) => M
 }
@@ -91,31 +92,49 @@ function repeatChildren<M>(
   })
 }
 
-// The host supplies its own model projection and maps paths and actions to messages.
+type Components<P> = { [K in keyof P]: { props: z.ZodType<P[K]> } }
+type Views<P, M, Output = View.Content<M>> = {
+  [K in keyof P]: (props: P[K], context: Context<M>) => Output
+}
+type Options<M> = {
+  stateModel?: Record<string, unknown>
+  actions?: Actions<M>
+  loading?: boolean
+  sequence?: (steps: readonly ActionStep<M>[]) => M
+}
+type Renderer<M, Output> = {
+  render<E extends UIElement>(element: E, children?: View.Content<M>[]): Output
+  tree<S extends Spec>(spec: S): Output
+  tree<S extends Spec>(spec: S, options: { skipUnknown: boolean }): Output | null
+}
+
+// With no action registry, preserve the host builders returned by the views.
+export function renderer<
+  M = never,
+  P extends Record<string, unknown> = Record<string, unknown>,
+  V extends Views<P, M, View.Content<[M] extends [never] ? unknown : M>> = Views<P, M>,
+>(components: Components<P>, views: V, options?: Options<M>): Renderer<M, ReturnType<V[keyof P]> | View.Text>
 export function renderer<M, P extends Record<string, unknown>>(
-  components: { [K in keyof P]: { props: z.ZodType<P[K]> } },
-  views: {
-    [K in keyof P]: (props: P[K], context: Context<M>) => View.Content<M>
-  },
+  components: Components<P>,
+  views: Views<P, M>,
   {
     stateModel = {},
     actions = {},
     loading = false,
     sequence,
-  }: {
-    stateModel?: Record<string, unknown>
-    actions?: Actions<M>
-    loading?: boolean
-    sequence?: (steps: readonly ActionStep<M>[]) => M
-  } = {},
+  }: Options<M> = {},
 ) {
   function render(element: UIElement, children: View.Content<M>[] = []) {
     return renderInScope(element, children, { stateModel })
   }
 
+  function known(type: string) {
+    return Object.hasOwn(components, type) && Object.hasOwn(views, type)
+  }
+
   function renderInScope(element: UIElement, children: View.Content<M>[], ctx: PropResolutionContext) {
     const { type, props } = element
-    if (!Object.hasOwn(components, type) || !Object.hasOwn(views, type)) {
+    if (!known(type)) {
       throw new Error(`Unknown component: ${type}`)
     }
     const schema = components[type]!.props
@@ -127,6 +146,7 @@ export function renderer<M, P extends Record<string, unknown>>(
     return views[type]!(parsed.data, {
       loading,
       children,
+      annotation: (name) => Object.hasOwn(element, name) ? Reflect.get(element, name) : undefined,
       bindings: resolveBindings(props, ctx) ?? {},
       action(event) {
         const binding = element.on?.[event]
@@ -142,20 +162,21 @@ export function renderer<M, P extends Record<string, unknown>>(
     })
   }
 
-  function tree(spec: Spec) {
+  function tree(spec: Spec, { skipUnknown = false } = {}) {
     const seen = new Set<string>()
     // Visit each spec ID once, then reuse the child templates for every item.
     type Template = (ctx: PropResolutionContext, key?: string) => View.Content<M> | undefined
-    function visit(id: string): Template {
-      const element = spec.elements[id]
-      if (loading && (!Object.hasOwn(spec.elements, id) || !element?.type || !element.props)) {
+    function visit(id: string): Template | undefined {
+      const element = Object.hasOwn(spec.elements, id) ? spec.elements[id] : undefined
+      if (skipUnknown && (!element || !known(element.type))) return undefined
+      if (loading && (!element?.type || !element.props)) {
         return () => View.text('')
       }
-      if (!element || !Object.hasOwn(spec.elements, id) || seen.has(id)) {
+      if (!element || seen.has(id)) {
         throw new Error(`Missing or repeated element: ${id}`)
       }
       seen.add(id)
-      const children = element.children?.map(visit) ?? []
+      const children = element.children?.map(visit).filter(child => child !== undefined) ?? []
       function renderChildren(ctx: PropResolutionContext, key?: string) {
         return children.map((child) => child(ctx, key)).filter((node) => node !== undefined)
       }
@@ -177,7 +198,8 @@ export function renderer<M, P extends Record<string, unknown>>(
         return node
       }
     }
-    return visit(spec.root)({ stateModel }) ?? View.text('')
+    const root = visit(spec.root)
+    return root ? root({ stateModel }) ?? View.text('') : null
   }
   return { render, tree }
 }

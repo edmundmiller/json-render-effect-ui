@@ -57,14 +57,16 @@ function repeatChildren(repeat, ctx, filter, children) {
         return children(scope, String(value ?? index));
     });
 }
-// The host supplies its own model projection and maps paths and actions to messages.
 export function renderer(components, views, { stateModel = {}, actions = {}, loading = false, sequence, } = {}) {
     function render(element, children = []) {
         return renderInScope(element, children, { stateModel });
     }
+    function known(type) {
+        return Object.hasOwn(components, type) && Object.hasOwn(views, type);
+    }
     function renderInScope(element, children, ctx) {
         const { type, props } = element;
-        if (!Object.hasOwn(components, type) || !Object.hasOwn(views, type)) {
+        if (!known(type)) {
             throw new Error(`Unknown component: ${type}`);
         }
         const schema = components[type].props;
@@ -77,6 +79,7 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
         return views[type](parsed.data, {
             loading,
             children,
+            annotation: (name) => Object.hasOwn(element, name) ? Reflect.get(element, name) : undefined,
             bindings: resolveBindings(props, ctx) ?? {},
             action(event) {
                 const binding = element.on?.[event];
@@ -93,18 +96,20 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
             },
         });
     }
-    function tree(spec) {
+    function tree(spec, { skipUnknown = false } = {}) {
         const seen = new Set();
         function visit(id) {
-            const element = spec.elements[id];
-            if (loading && (!Object.hasOwn(spec.elements, id) || !element?.type || !element.props)) {
+            const element = Object.hasOwn(spec.elements, id) ? spec.elements[id] : undefined;
+            if (skipUnknown && (!element || !known(element.type)))
+                return undefined;
+            if (loading && (!element?.type || !element.props)) {
                 return () => View.text('');
             }
-            if (!element || !Object.hasOwn(spec.elements, id) || seen.has(id)) {
+            if (!element || seen.has(id)) {
                 throw new Error(`Missing or repeated element: ${id}`);
             }
             seen.add(id);
-            const children = element.children?.map(visit) ?? [];
+            const children = element.children?.map(visit).filter(child => child !== undefined) ?? [];
             function renderChildren(ctx, key) {
                 return children.map((child) => child(ctx, key)).filter((node) => node !== undefined);
             }
@@ -130,7 +135,8 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
                 return node;
             };
         }
-        return visit(spec.root)({ stateModel }) ?? View.text('');
+        const root = visit(spec.root);
+        return root ? root({ stateModel }) ?? View.text('') : null;
     }
     return { render, tree };
 }

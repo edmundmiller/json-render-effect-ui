@@ -2,7 +2,7 @@ import type { Spec } from '@json-render/core'
 import { View } from 'effect/ui'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { renderer } from '../src/index'
+import { renderer, type Actions } from '../src/index'
 
 function list(items: unknown, spec: Spec) {
   const ui = renderer(
@@ -45,6 +45,35 @@ test('reordering preserves each sibling key while bindings follow the new positi
   const original = keys(before)
   expect(new Set(original).size).toBe(4)
   expect(keys(after)).toEqual([...original.slice(2), ...original.slice(0, 2)])
+})
+
+test('$item supplies prop values but action paths, with the original filtered index', () => {
+  const actions: Actions<string> = { select: ({ path, index }) => `${path}:${index}` }
+  const ui = renderer(
+    { List: { props: z.object({}) }, Row: { props: z.object({ id: z.string() }) } },
+    {
+      List: (_, { children }) => View.build(new View.ElementBuilder<string>('ul'), children),
+      Row: ({ id }, { action }) => View.text(`${id}:${action('press')}`),
+    },
+    {
+      stateModel: { games: [{ active: false }, { active: true, id: 'game-2' }] },
+      actions,
+    },
+  )
+  const result = ui.tree({
+    root: 'list',
+    elements: {
+      list: {
+        type: 'List', props: {}, children: ['row'],
+        repeat: { statePath: '/games' }, visible: { $item: 'active' },
+      },
+      row: {
+        type: 'Row', props: { id: { $item: 'id' } },
+        on: { press: { action: 'select', params: { path: { $item: 'id' }, index: { $index: true } } } },
+      },
+    },
+  })
+  expect(View.textOf(View.toNode(result))).toBe('game-2:/games/1/id:1')
 })
 
 test('nested repeats keep original paths through filters and ordinary descendants', () => {

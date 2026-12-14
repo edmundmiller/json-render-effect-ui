@@ -6,6 +6,14 @@ import { expect, test } from 'vitest'
 import { z } from 'zod'
 import { renderer, type Actions } from '../src/index'
 import { Demo } from '../demo/renderer-demo'
+import { notes, cards } from '../demo/catalog'
+
+function renderNotes<M>(h: Html.H<M>): View.Content<M>[] {
+  const catalog = renderer(notes.data.components, {
+    Note: ({ title, description }) => h.div.key(title).children([h.h2.children([description])]),
+  })
+  return cards.map(card => catalog.render(card))
+}
 
 test('the bound team and preview reset together without replacing the custom card', () =>
   Effect.gen(function* () {
@@ -50,6 +58,53 @@ test('nested children follow spec order and resolve state before validating prop
   })
   expect(View.textOf(View.toNode(output))).toBe('FirstSecondCancelledSaved')
 })
+
+test('skipUnknown prunes unsupported subtrees and missing references before visiting children', () => {
+  const elements = {
+    page: { type: 'Section', props: { title: 'Page' }, children: ['a', 'future', 'missing', 'toString', 'b'] },
+    a: { type: 'Section', props: { title: 'A' } },
+    future: { type: 'Future', props: {}, children: ['bad'] },
+    bad: { type: 'Trigger', props: {} },
+    b: { type: 'Section', props: { title: 'B' } },
+  }
+  const spec = { root: 'page', elements }
+  const original = structuredClone(spec)
+  const options = { skipUnknown: true }
+  expect(View.textOf(View.toNode(ui.tree(spec, options)!))).toBe('PageAB')
+  expect(spec).toEqual(original)
+  for (const root of ['missing', 'future', 'toString']) {
+    expect(ui.tree({ root, elements }, options)).toBeNull()
+  }
+  expect(() => ui.tree({ root: 'bad', elements }, options)).toThrow('Missing action')
+  expect(() => ui.tree(spec)).toThrow('Missing or repeated element: missing')
+  elements.page.children.push('page')
+  expect(() => ui.tree(spec, options)).toThrow('Missing or repeated element: page')
+})
+
+test('read-only cards and annotated trees fit the host message type', () => Effect.gen(function* () {
+  const vision = { $state: '/label' }
+  const element = { type: 'Moment', props: { label: 'A', vision: 'ignored' }, vision }
+  function moment<M>(h: Html.H<M>): View.Content<M> | null {
+    return renderer(
+      { Moment: { props: z.object({ label: z.string() }) } },
+      { Moment: (props, { annotation, children }) => {
+        expect(props).toEqual({ label: 'A' })
+        expect(annotation('vision')).toBe(vision)
+        expect(annotation('constructor')).toBeUndefined()
+        return h.h3.children([props.label, ...children])
+      } },
+      { stateModel: { label: 'resolved' } },
+    ).tree({ root: 'moment', elements: { moment: element } }, { skipUnknown: true })
+  }
+  const App = Html.component({ name: 'Reader', model: Schema.String, message: Schema.String }).make({
+    init: () => '',
+    update: (_, text) => text,
+    view: h => h.div.children([...renderNotes(h), moment(h)]),
+  })
+  const scene = yield* HtmlScene.make(App, {})
+  scene.expect(HtmlLocator.role('heading', { name: /The heading reads/ })).toExist()
+  scene.expect(HtmlLocator.role('heading', { name: 'A' })).toExist()
+}).pipe(Effect.scoped, Effect.runPromise))
 
 test('a different catalog cannot supply style in place of the required title', () => {
   expect(() => ui.render({ type: 'Section', props: { style: {} } })).toThrow(z.ZodError)

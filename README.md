@@ -27,7 +27,22 @@ For parameterized actions, type the registry as `Actions<typeof Message.Type>`. 
 
 For `on.press: [{ action: 'save' }, { action: 'close' }]`, pass `sequence: steps => Message.Run({ steps })` alongside `actions`. Effect UI accepts one message per event. In the app's `Run` update, fold the ordered steps over the model: `steps.reduce((model, step) => apply(model, step(model)), $.model)`. Each `ActionStep<M>` takes the latest state projection, so later `$state` reads see earlier writes. Steps are in-memory functions, not serializable data. The app owns command completion and error handling. See the [click test](tests/renderer.test.ts) for an example.
 
-Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. A single-item array works like a single action. Empty arrays, unknown actions and unsupported options such as `confirm` fail before dispatch. Slots and spec-provided initial state are outside this prototype.
+Read-only catalogs need no message type arguments. The renderer preserves the views returned by your host's `Html.H<M>` even without an action registry.
+
+Use trusted, validated specs. A single-item array works like a single action. Empty arrays, unknown actions and unsupported options such as `confirm` fail before dispatch. Slots and spec-provided initial state are outside this prototype.
+
+## Display saved trees
+
+`ui.tree(spec)` rejects missing references and unknown components by default. For saved specs from a different catalog version, `ui.tree(spec, { skipUnknown: true })` skips those subtrees and keeps supported siblings in order. A missing or unsupported root returns `null`. The renderer still rejects cycles, repeated IDs and invalid props in the retained tree.
+
+For data attached after composition, put the field alongside `type` and `props` on the element. A view can read it without extending the catalog schema:
+
+```ts
+Moment: (props, { children, annotation }) =>
+  moment(props, [...children, visionView(annotation('vision'), momentKey(session, props), h)])
+```
+
+`annotation('vision')` reads only the element's own `vision` field, never `props.vision`. It returns the raw value as `unknown` or `undefined` if absent. The host checks its shape and freshness. The renderer neither resolves expressions in annotations nor copies them into props.
 
 ## Stream a tree
 
@@ -60,6 +75,8 @@ ui.tree({
 ```
 
 `$bindItem` supplies the value and a path such as `bindings.value === '/teams/2/name'`. Use `{ $item: 'name' }` for a read-only value, `{ $item: '' }` for the whole item and `{ $index: true }` for its zero-based index. A nested repeat can use `statePath: { $item: 'members' }`. Give each item a unique `key` field to preserve row identity on reorder. Otherwise the renderer uses the index.
+
+In **action params**, `{ $item: 'id' }` gives the state path `/teams/2/id`, even when the **prop** would read `team-3`. This follows the [React renderer](https://github.com/vercel-labs/json-render/blob/main/packages/react/src/renderer.tsx) and Vue renderer, which both use core's `resolveActionParam`. To send the ID as a value, pass `params: { index: { $index: true } }` and look up `teams[z.number().parse(index)]!.id` in the same projection used to render the list.
 
 Tree elements honor `visible`. An item condition on the outer repeat, such as `visible: { $item: 'active' }`, filters rows without renumbering their indices or binding paths.
 
