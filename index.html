@@ -4,34 +4,35 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>json-render for Effect UI</title>
-    <style>
-      #root {
-        max-width: 640px;
-        padding: 36px 20px;
-        overflow-wrap: anywhere;
-      }
-      #root > div {
-        display: grid;
-        gap: 16px;
-        grid-template-columns: minmax(0, 1fr);
-      }
-      #root input {
-        margin-top: 8px;
-      }
-    </style>
+    <meta name="description" content="Watch a JSON spec stream into a typed Effect UI view, then try its actions." />
+    <link rel="stylesheet" href="/demo/styles.css" />
   </head>
   <body>
-    <main id="root" class="app"></main>
-    <script type="module">
-      import { Effect, Layer } from 'effect'
-      import { BrowserHost } from 'effect/ui/html'
-      import { Demo } from './demo/renderer-demo.ts'
-      import './demo/styles.css'
-
-      BrowserHost.mount(Demo, {}, document.getElementById('root')).pipe(
-        Layer.launch,
-        Effect.runFork,
-      )
-    </script>
+    <main>
+      <nav>
+        <strong>json-render-effect-ui</strong>
+        <a href="https://www.npmjs.com/package/json-render-effect-ui">npm ↗</a>
+        <a href="https://github.com/edmundmiller/json-render-effect-ui">GitHub ↗</a>
+      </nav>
+      <h1>Agents write the UI.</h1>
+      <p class="subtle">Stream JSON into a typed Effect UI view. json-render supports React, Vue, and now Effect UI.</p>
+      <div class="controls">
+        <button id="board" aria-pressed="true">Scoreboard</button>
+        <button id="starter" aria-pressed="false">Starter</button>
+        <button id="replay">↻ Replay</button>
+      </div>
+      <div class="panes">
+        <section>
+          <header>JSON spec <span id="status" role="status"></span></header>
+          <pre tabindex="0" aria-label="SpecStream patches"></pre>
+        </section>
+        <section>
+          <header>Effect UI <span>Live preview</span></header>
+          <div id="root"></div>
+        </section>
+      </div>
+      <footer><code>npm install json-render-effect-ui</code><span>v0.1.0</span></footer>
+    </main>
+    <script type="module" src="/demo/main.ts"></script>
   </body>
 </html>

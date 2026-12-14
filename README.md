@@ -1,5 +1,7 @@
 # json-render for Effect UI
 
+[Try the live demo](https://edmundmiller.github.io/json-render-effect-ui/)
+
 This package maps json-render components to `effect/ui/html` views. It uses the host's model and messages. It creates no store, subscriptions or commands.
 
 ```sh
@@ -26,7 +28,9 @@ const ui = renderer(starterCatalog.data.components, {
 
 ## Run the demo
 
-Run `npm ci` and `npm run dev`. Change the team name and reset it. The preview reads `$state` and the input reads `$bindState` from the same `/team` field. The reset button maps `on.press.action` to an Effect UI message. The explanatory note uses a separate `cards[]` spec like the one in Reindeer Games. All components belong to the demo.
+Run `npm ci` and `npm run dev`. The demo replays local JSON patches through `streamSpec`, with no model request or API key. Scoreboard adds a repeated `Row` to the starter catalog. Give a team points to see `$index` resolve against the current standings. Starter uses only catalog components for a live vote. Replay resets the selected example. The [binding example](demo/renderer-demo.ts) remains covered by the scene tests.
+
+`npm run demo` builds the static site in `dist/demo`. Pushes to `main` rebuild and publish it to GitHub Pages.
 
 ## Use in a view
 

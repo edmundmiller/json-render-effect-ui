@@ -11,6 +11,8 @@ body {
 }
 main {
   margin: auto;
+  max-width: 1040px;
+  padding: 0 24px 24px;
 }
 h1,
 h2,
@@ -36,33 +38,18 @@ p {
   color: #5d695c;
 }
 .card {
-  padding: 25px;
   border: 1px solid #c7deda;
-  border-radius: 20px;
   background: white;
 }
 .card h2 {
-  margin-bottom: 24px;
+  margin-bottom: 4px;
 }
-input,
 button {
   color: inherit;
   font: inherit;
-  min-height: 48px;
-}
-input {
-  display: block;
-  width: 100%;
-  padding: 12px 14px;
-  font-size: 16px;
-  background: white;
-  border: 1px solid #bec7b9;
-  border-radius: 4px;
-}
-button {
+  min-height: 44px;
   cursor: pointer;
-  margin-top: 18px;
-  padding: 14px 21px;
+  padding: 10px 16px;
   border: 0;
   border-radius: 32px;
   font-weight: 600;
@@ -75,4 +62,88 @@ button:hover {
 :focus-visible {
   outline: 3px solid #b68c3e;
   outline-offset: 4px;
+}
+nav, header, footer, .controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+nav, footer {
+  padding: 18px 0;
+}
+nav {
+  border-bottom: 1px solid #c7deda;
+  margin-bottom: 24px;
+}
+nav strong, footer code { margin-right: auto; }
+a { color: inherit; text-underline-offset: 4px; }
+main > p { margin: 8px 0 16px; }
+.controls { gap: 4px; }
+.controls button:not([aria-pressed=true]) {
+  color: inherit;
+  background: transparent;
+}
+.controls button:not([aria-pressed=true]):hover { background: #c7deda; }
+#replay { margin-left: auto; }
+.panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+header { justify-content: space-between; padding: 14px 4px; font-weight: 600; }
+header span, footer span { font-size: 13px; font-weight: 400; }
+pre, .card {
+  margin: 0;
+  padding: 24px;
+  border-radius: 20px;
+}
+pre {
+  height: 414px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #223d35;
+  color: #c7deda;
+  font: 14px/1.45 ui-monospace, monospace;
+}
+pre b { font-weight: 500; color: white; }
+#root, .card { min-height: 414px; }
+.card > button { margin-top: 16px; }
+.teams { margin-top: 12px; }
+.row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 48px;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  border-bottom: 1px solid #e3f0ee;
+  font-weight: 600;
+}
+.row span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: #e3f0ee;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.row:first-child span { background: #27564a; color: white; }
+.row strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.row button { padding: 0; }
+footer code { user-select: all; }
+@media (max-width: 760px) {
+  main { padding: 0 14px 14px; }
+  nav, footer { gap: 8px; font-size: 13px; padding: 14px 0; }
+  nav { margin-bottom: 16px; }
+  main > p { font-size: 14px; line-height: 1.4; }
+  .controls button { padding: 8px 10px; font-size: 14px; }
+  .panes { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  header { padding: 9px 4px; }
+  pre { height: 19svh; font-size: 12px; }
+  pre, .card { padding: 14px; }
+  #root, .card { min-height: 0; }
+  .row { gap: 6px; min-height: 50px; }
+  .teams { margin-top: 4px; }
+  footer code { font-size: clamp(11px, 3.2vw, 14px); }
 }
