@@ -1,9 +1,16 @@
 import {
   createSpecStreamCompiler,
+  evaluateVisibility,
+  getByPath,
   resolveBindings,
   resolveElementProps,
+  resolveRepeatItemStatePath,
+  resolveRepeatStatePath,
+  splitRepeatVisibility,
+  type PropResolutionContext,
   type Spec,
   type UIElement,
+  type VisibilityCondition,
 } from '@json-render/core'
 import { View } from 'effect/ui'
 import type { z } from 'zod'
@@ -33,6 +40,29 @@ type Context<M> = {
   action: (event: string) => M
 }
 
+function repeatChildren<M>(
+  repeat: NonNullable<UIElement['repeat']>,
+  ctx: PropResolutionContext,
+  filter: VisibilityCondition | undefined,
+  children: (scope: PropResolutionContext, key: string) => View.Content<M>[],
+) {
+  const path = resolveRepeatStatePath(repeat.statePath, ctx.repeatBasePath)
+  if (path === undefined) return []
+  const items = getByPath(ctx.stateModel, path)
+  if (!Array.isArray(items)) return []
+  return items.flatMap((item, index) => {
+    const scope = {
+      ...ctx,
+      repeatItem: item,
+      repeatIndex: index,
+      repeatBasePath: resolveRepeatItemStatePath(path, index),
+    }
+    if (!evaluateVisibility(filter, scope)) return []
+    const value = repeat.key && typeof item === 'object' ? item?.[repeat.key] : undefined
+    return children(scope, String(value ?? index))
+  })
+}
+
 // The host supplies its own model projection and maps paths and actions to messages.
 export function renderer<M, P extends Record<string, unknown>>(
   components: { [K in keyof P]: { props: z.ZodType<P[K]> } },
@@ -50,11 +80,14 @@ export function renderer<M, P extends Record<string, unknown>>(
   } = {},
 ) {
   function render(element: UIElement, children: View.Content<M>[] = []) {
+    return renderInScope(element, children, { stateModel })
+  }
+
+  function renderInScope(element: UIElement, children: View.Content<M>[], ctx: PropResolutionContext) {
     const { type, props } = element
     if (!Object.hasOwn(components, type) || !Object.hasOwn(views, type)) {
       throw new Error(`Unknown component: ${type}`)
     }
-    const ctx = { stateModel }
     const schema = components[type]!.props
     const parsed = schema.safeParse(resolveElementProps(props, ctx))
     if (!parsed.success) {
@@ -84,18 +117,40 @@ export function renderer<M, P extends Record<string, unknown>>(
 
   function tree(spec: Spec) {
     const seen = new Set<string>()
-    function visit(id: string): View.Content<M> {
+    // Visit each spec ID once, then reuse the child templates for every item.
+    type Template = (ctx: PropResolutionContext, key?: string) => View.Content<M> | undefined
+    function visit(id: string): Template {
       const element = spec.elements[id]
       if (loading && (!Object.hasOwn(spec.elements, id) || !element?.type || !element.props)) {
-        return View.text('')
+        return () => View.text('')
       }
       if (!element || !Object.hasOwn(spec.elements, id) || seen.has(id)) {
         throw new Error(`Missing or repeated element: ${id}`)
       }
       seen.add(id)
-      return render(element, element.children?.map(visit))
+      const children = element.children?.map(visit) ?? []
+      function renderChildren(ctx: PropResolutionContext, key?: string) {
+        return children.map((child) => child(ctx, key)).filter((node) => node !== undefined)
+      }
+      const { repeat, visible } = element
+      return (ctx, key) => {
+        const { container, itemFilter } = repeat && ctx.repeatIndex === undefined
+          ? splitRepeatVisibility(visible)
+          : { container: visible, itemFilter: undefined }
+        if (!evaluateVisibility(container, ctx)) return undefined
+        const content = repeat
+          ? repeatChildren(repeat, ctx, itemFilter, renderChildren)
+          : renderChildren(ctx)
+        const result = renderInScope(element, content, ctx)
+        if (key === undefined) return result
+        const node = View.toNode(result)
+        const rowKey = JSON.stringify([id, key])
+        if (node._tag === 'Element') return { ...node, elementKey: rowKey }
+        if (node._tag === 'Child') return { ...node, key: rowKey }
+        return node
+      }
     }
-    return visit(spec.root)
+    return visit(spec.root)({ stateModel }) ?? View.text('')
   }
   return { render, tree }
 }

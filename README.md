@@ -15,7 +15,7 @@ return h.section.children(validated.cards.map(card => ui.render(card)))
 
 Keep `type` and `props` from `catalog.validate`. For a tree, call `ui.tree(spec)` instead. Pass `{ stateModel, actions }` as the third argument to `renderer`. Type `actions` as `Record<string, typeof Message.Type>` so it covers the host's full message union. Each registry entry receives its Zod-parsed props and `{ children, bindings, action }`. Use `bindings` to map recognized paths to edits, and `action('press')` to select a registered message, as in [the demo](demo/renderer-demo.ts). The app's `update` handles writes and commands.
 
-Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. It supports one parameterless action per requested event. Visibility, repeats, slots, action sequences and spec-provided initial state are outside this prototype.
+Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. It supports one parameterless action per requested event. Slots, action sequences and spec-provided initial state are outside this prototype.
 
 ## Stream a tree
 
@@ -29,5 +29,26 @@ for await (const frame of streamSpec(response.body)) {
 ```
 
 In the view, call `renderer(components, views, { stateModel, actions, loading: model.loading }).tree(model.spec)`. The first snapshot starts loading. Each chunk with complete patches produces a new snapshot without changing earlier ones. While `loading` is true, the tree leaves missing nodes and incomplete props blank. Catalog views also receive `loading` so they can defer controls until their actions arrive. The final snapshot includes any last line without a newline and restores strict rendering. A failed stream throws instead of emitting a completed snapshot.
+
+## Repeat a list
+
+In `ui.tree(spec)`, put `repeat` on the container. The container renders once, with its children in spec order for each item. A missing, empty or non-array value produces no rows.
+
+```ts
+ui.tree({
+  root: 'teams',
+  elements: {
+    teams: {
+      type: 'Panel', props: {}, children: ['field'],
+      repeat: { statePath: '/teams', key: 'id' },
+    },
+    field: { type: 'Field', props: { value: { $bindItem: 'name' } } },
+  },
+})
+```
+
+`$bindItem` supplies the value and a path such as `bindings.value === '/teams/2/name'`. Use `{ $item: 'name' }` for a read-only value, `{ $item: '' }` for the whole item and `{ $index: true }` for its zero-based index. A nested repeat can use `statePath: { $item: 'members' }`. Give each item a unique `key` field to preserve row identity on reorder. Otherwise the renderer uses the index.
+
+Tree elements honor `visible`. An item condition on the outer repeat, such as `visible: { $item: 'active' }`, filters rows without renumbering their indices or binding paths.
 
 `npm run check` checks types, `npm test` runs the Effect UI scene, `npm run build` produces the ESM package and declarations, and `npm run demo` builds the standalone example. The prototype targets Reindeer's exact Effect 4.2.0 and core 0.23.1 versions.
