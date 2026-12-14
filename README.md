@@ -1,6 +1,14 @@
 # json-render for Effect UI
 
-This private prototype maps json-render components to `effect/ui/html` views. It uses the host's model and messages. It creates no store, subscriptions or commands.
+This package maps json-render components to `effect/ui/html` views. It uses the host's model and messages. It creates no store, subscriptions or commands.
+
+```sh
+pnpm add github:edmundmiller/json-render-effect-ui
+```
+
+Import `renderer` and `streamSpec` from `json-render-effect-ui`. Git installs use the checked-in JavaScript and declarations, so run `npm run build` and commit both outputs with source changes.
+
+## Run the demo
 
 Run `npm ci` and `npm run dev`. Change the team name and reset it. The preview reads `$state` and the input reads `$bindState` from the same `/team` field. The reset button maps `on.press.action` to an Effect UI message. The explanatory note uses a separate `cards[]` spec like the one in Reindeer Games. All components belong to the demo.
 
