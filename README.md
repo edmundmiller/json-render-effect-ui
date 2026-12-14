@@ -17,7 +17,9 @@ Keep `type` and `props` from `catalog.validate`. For a tree, call `ui.tree(spec)
 
 For parameterized actions, type the registry as `Actions<typeof Message.Type>`. For example, `{ action: 'rename', params: { team: { $state: '/team' } } }` can map to `rename: ({ team }) => Message.EditedTeam({ team: z.string().parse(team) })`. Factories receive an empty object when params are absent. Keep them pure: `action('press')` resolves params against the view's model and constructs a message; Effect UI dispatches it on click. Static messages reject nonempty params.
 
-Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. It supports one action with optional params per requested event. Slots, action sequences and spec-provided initial state are outside this prototype.
+For `on.press: [{ action: 'save' }, { action: 'close' }]`, pass `sequence: steps => Message.Run({ steps })` alongside `actions`. Effect UI accepts one message per event. In the app's `Run` update, fold the ordered steps over the model: `steps.reduce((model, step) => apply(model, step(model)), $.model)`. Each `ActionStep<M>` takes the latest state projection, so later `$state` reads see earlier writes. Steps are in-memory functions, not serializable data. The app owns command completion and error handling. See the [click test](tests/renderer.test.ts) for an example.
+
+Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. A single-item array works like a single action. Empty arrays, unknown actions and unsupported options such as `confirm` fail before dispatch. Slots and spec-provided initial state are outside this prototype.
 
 ## Stream a tree
 

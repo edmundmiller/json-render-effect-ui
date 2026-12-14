@@ -1,6 +1,7 @@
-import { Effect } from 'effect'
+import { Effect, Predicate, Schema } from 'effect'
+import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
-import { View } from 'effect/ui'
+import { UiSchema, View } from 'effect/ui'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 import { renderer, type Actions } from '../src/index'
@@ -74,17 +75,60 @@ test('static messages cannot discard parameters or confirmation requirements', (
   } })).toThrow('message factory')
   expect(() => ui.render({ type: 'Trigger', props: {}, on: {
     press: { action: 'save', confirm: { title: 'Save?', message: 'Overwrite?' } },
-  } })).toThrow('Expected one action')
+  } })).toThrow('Unsupported action options')
 })
 
-test('unknown actions and action arrays never dispatch', () => {
+test('a single-item array needs no sequence handler', () => {
+  const output = ui.render({ type: 'Trigger', props: {}, on: { press: [{ action: 'save' }] } })
+  expect(View.textOf(View.toNode(output))).toBe('Saved')
+})
+
+test('invalid sequences fail before dispatch', () => {
   expect(() =>
-    ui.render({ type: 'Trigger', props: {}, on: { press: { action: 'toString' } } }),
+    ui.render({ type: 'Trigger', props: {}, on: { press: [{ action: 'save' }, { action: 'toString' }] } }),
   ).toThrow('Unknown action')
   expect(() =>
-    ui.render({ type: 'Trigger', props: {}, on: { press: [{ action: 'save' }] } }),
-  ).toThrow('Expected one action')
+    ui.render({ type: 'Trigger', props: {}, on: { press: [{ action: 'save' }, { action: 'cancel' }] } }),
+  ).toThrow('sequence handler')
+  expect(() => ui.render({ type: 'Trigger', props: {}, on: { press: [] } })).toThrow('Missing action')
 })
+
+test('one click runs actions in order and later params see earlier writes', () =>
+  Effect.gen(function* () {
+    const Message = UiSchema.TaggedEnum({
+      Append: { text: Schema.String },
+      Run: { run: Schema.declare((value): value is (text: string) => string => Predicate.isFunction(value)) },
+    })
+    const actions: Actions<typeof Message.Type> = {
+      append: ({ text }) => Message.Append({ text: z.string().parse(text) }),
+      mark: Message.Append({ text: '!' }),
+    }
+    const apply = (text: string, msg: typeof Message.Type): string =>
+      msg._tag === 'Append' ? text + msg.text : msg.run(text)
+    const App = Html.component({ name: 'Sequence', model: Schema.String, message: Message }).make({
+      init: () => 'A',
+      update: ($, msg) => apply($.model, msg),
+      view(h, text) {
+        return renderer(
+          { Button: { props: z.object({}) } },
+          { Button: (_, { action }) => h.button.on('click', action('press')).children([text]) },
+          {
+            stateModel: { text }, actions,
+            sequence: (steps) => Message.Run({
+              run: (start) => steps.reduce((value, step) => apply(value, step({ text: value })), start),
+            }),
+          },
+        ).render({ type: 'Button', props: {}, on: { press: [
+          { action: 'append', params: { text: 'B' } },
+          { action: 'mark' },
+          { action: 'append', params: { text: { $state: '/text' } } },
+        ] } })
+      },
+    })
+    const s = yield* HtmlScene.make(App, {})
+    s.click(HtmlLocator.role('button', { name: 'A' }))
+    s.expect(HtmlLocator.role('button', { name: 'AB!AB!' })).toExist()
+  }).pipe(Effect.scoped, Effect.runPromise))
 
 test.each(['absent', 'root'])('rejects a missing or circular child: %s', (id) => {
   expect(() =>

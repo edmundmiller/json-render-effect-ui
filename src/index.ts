@@ -8,6 +8,7 @@ import {
   resolveRepeatItemStatePath,
   resolveRepeatStatePath,
   splitRepeatVisibility,
+  type ActionBinding,
   type PropResolutionContext,
   type Spec,
   type UIElement,
@@ -36,9 +37,28 @@ export async function* streamSpec(
 
 type Factory<M> = (params: Record<string, unknown>) => M
 export type Actions<M> = Record<string, M | Factory<M>>
+export type ActionStep<M> = (stateModel: Record<string, unknown>) => M
 
 function isFactory<M>(entry: M | Factory<M>): entry is Factory<M> {
   return typeof entry === 'function'
+}
+
+function prepare<M>(binding: ActionBinding, actions: Actions<M>, ctx: PropResolutionContext): ActionStep<M> {
+  if (Object.keys(binding).some((key) => key !== 'action' && key !== 'params')) {
+    throw new Error(`Unsupported action options for ${binding.action}`)
+  }
+  if (!Object.hasOwn(actions, binding.action)) throw new Error(`Unknown action: ${binding.action}`)
+  const message = actions[binding.action]!
+  const params = Object.entries(binding.params ?? {})
+  if (!isFactory(message)) {
+    if (params.length) throw new Error(`Action ${binding.action} requires a message factory for params`)
+    return () => message
+  }
+  return (stateModel) => {
+    const current = { ...ctx, stateModel }
+    const resolved = params.map(([key, value]) => [key, resolveActionParam(value, current)])
+    return message(Object.fromEntries(resolved))
+  }
 }
 
 type Context<M> = {
@@ -81,10 +101,12 @@ export function renderer<M, P extends Record<string, unknown>>(
     stateModel = {},
     actions = {},
     loading = false,
+    sequence,
   }: {
     stateModel?: Record<string, unknown>
     actions?: Actions<M>
     loading?: boolean
+    sequence?: (steps: readonly ActionStep<M>[]) => M
   } = {},
 ) {
   function render(element: UIElement, children: View.Content<M>[] = []) {
@@ -108,26 +130,14 @@ export function renderer<M, P extends Record<string, unknown>>(
       bindings: resolveBindings(props, ctx) ?? {},
       action(event) {
         const binding = element.on?.[event]
-        if (
-          !binding ||
-          Array.isArray(binding) ||
-          Object.keys(binding).some((key) => key !== 'action' && key !== 'params')
-        ) {
-          throw new Error(`Expected one action with optional params for ${event}`)
+        if (!binding || (Array.isArray(binding) && !binding.length)) {
+          throw new Error(`Missing action for ${event}`)
         }
-        if (!Object.hasOwn(actions, binding.action)) {
-          throw new Error(`Unknown action: ${binding.action}`)
-        }
-        const message = actions[binding.action]!
-        if (!isFactory(message)) {
-          if (Object.keys(binding.params ?? {}).length) {
-            throw new Error(`Action ${binding.action} requires a message factory for params`)
-          }
-          return message
-        }
-        return message(Object.fromEntries(
-          Object.entries(binding.params ?? {}).map(([key, value]) => [key, resolveActionParam(value, ctx)]),
-        ))
+        const list = Array.isArray(binding) ? binding : [binding]
+        const steps = list.map((item) => prepare(item, actions, ctx))
+        if (steps.length === 1) return steps[0]!(stateModel)
+        if (!sequence) throw new Error(`Multiple actions for ${event} require a sequence handler`)
+        return sequence(steps)
       },
     })
   }
