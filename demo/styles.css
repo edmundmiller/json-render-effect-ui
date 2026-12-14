@@ -1,0 +1,81 @@
+/* Reindeer Games' setup cards, scoped to the demo. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;600&family=Fraunces:wght@500&display=optional');
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #223d35;
+  background: #fbf3e9;
+  font:
+    450 14px 'DM Sans',
+    sans-serif;
+}
+main {
+  margin: auto;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font:
+    500 34px 'Fraunces',
+    serif;
+  letter-spacing: -0.65px;
+}
+h1 {
+  font-size: clamp(36px, 9vw, 60px);
+  line-height: 1.02;
+  letter-spacing: -1.5px;
+}
+p {
+  line-height: 1.7;
+}
+.subtle {
+  color: #5d695c;
+}
+.card {
+  padding: 25px;
+  border: 1px solid #e8ddce;
+  border-radius: 20px;
+  background: #fffdf6;
+}
+.card h2 {
+  margin-bottom: 24px;
+}
+input,
+button {
+  color: inherit;
+  font: inherit;
+  min-height: 48px;
+}
+input {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px;
+  background: white;
+  border: 1px solid #bec7b9;
+  border-radius: 4px;
+}
+button {
+  cursor: pointer;
+  margin-top: 18px;
+  padding: 14px 21px;
+  border: 0;
+  border-radius: 32px;
+  font-weight: 600;
+  background: #27564a;
+  color: white;
+}
+button:hover {
+  background: #2f5948;
+}
+:focus-visible {
+  outline: 3px solid #b68c3e;
+  outline-offset: 4px;
+}

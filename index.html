@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reindeer Games · Renderer demo</title>
+    <style>
+      #root {
+        max-width: 640px;
+        padding: 36px 20px;
+        overflow-wrap: anywhere;
+      }
+      #root > div {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #root input {
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="root" class="app"></main>
+    <script type="module">
+      import { Effect, Layer } from 'effect'
+      import { BrowserHost } from 'effect/ui/html'
+      import { Demo } from './demo/renderer-demo.ts'
+      import './demo/styles.css'
+
+      BrowserHost.mount(Demo, {}, document.getElementById('root')).pipe(
+        Layer.launch,
+        Effect.runFork,
+      )
+    </script>
+  </body>
+</html>
