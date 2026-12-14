@@ -2,6 +2,7 @@ import {
   createSpecStreamCompiler,
   evaluateVisibility,
   getByPath,
+  resolveActionParam,
   resolveBindings,
   resolveElementProps,
   resolveRepeatItemStatePath,
@@ -31,6 +32,13 @@ export async function* streamSpec(
   }
   compiler.push(decoder.decode())
   yield { spec: compiler.getResult(), loading: false }
+}
+
+type Factory<M> = (params: Record<string, unknown>) => M
+export type Actions<M> = Record<string, M | Factory<M>>
+
+function isFactory<M>(entry: M | Factory<M>): entry is Factory<M> {
+  return typeof entry === 'function'
 }
 
 type Context<M> = {
@@ -75,7 +83,7 @@ export function renderer<M, P extends Record<string, unknown>>(
     loading = false,
   }: {
     stateModel?: Record<string, unknown>
-    actions?: Record<string, M>
+    actions?: Actions<M>
     loading?: boolean
   } = {},
 ) {
@@ -103,14 +111,23 @@ export function renderer<M, P extends Record<string, unknown>>(
         if (
           !binding ||
           Array.isArray(binding) ||
-          Object.keys(binding).some((key) => key !== 'action')
+          Object.keys(binding).some((key) => key !== 'action' && key !== 'params')
         ) {
-          throw new Error(`Expected one parameterless action for ${event}`)
+          throw new Error(`Expected one action with optional params for ${event}`)
         }
         if (!Object.hasOwn(actions, binding.action)) {
           throw new Error(`Unknown action: ${binding.action}`)
         }
-        return actions[binding.action]!
+        const message = actions[binding.action]!
+        if (!isFactory(message)) {
+          if (Object.keys(binding.params ?? {}).length) {
+            throw new Error(`Action ${binding.action} requires a message factory for params`)
+          }
+          return message
+        }
+        return message(Object.fromEntries(
+          Object.entries(binding.params ?? {}).map(([key, value]) => [key, resolveActionParam(value, ctx)]),
+        ))
       },
     })
   }

@@ -3,7 +3,7 @@ import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { View } from 'effect/ui'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { renderer } from '../src/index'
+import { renderer, type Actions } from '../src/index'
 import { Demo } from '../demo/renderer-demo'
 
 test('the bound team and preview reset together without replacing the custom card', () =>
@@ -55,13 +55,35 @@ test('a different catalog cannot supply style in place of the required title', (
   expect(() => ui.render({ type: 'constructor', props: {} })).toThrow('Unknown component')
 })
 
+test('message factories receive literals and resolved params from the current projection', () => {
+  const actions: Actions<string> = { save: (params) => JSON.stringify(params) }
+  const trigger = renderer(
+    { Trigger: { props: z.object({}) } },
+    { Trigger: (_, { action }) => View.text(action('press')) },
+    { stateModel: { team: { name: 'Owls' } }, actions },
+  )
+  const params = { name: { $state: '/team/name' }, count: 0, active: false }
+  const output = trigger.render({ type: 'Trigger', props: {}, on: { press: { action: 'save', params } } })
+  expect(JSON.parse(View.textOf(View.toNode(output)))).toEqual({ name: 'Owls', count: 0, active: false })
+  expect(params.name).toEqual({ $state: '/team/name' })
+})
+
+test('static messages cannot discard parameters or confirmation requirements', () => {
+  expect(() => ui.render({ type: 'Trigger', props: {}, on: {
+    press: { action: 'save', params: { id: 1 } },
+  } })).toThrow('message factory')
+  expect(() => ui.render({ type: 'Trigger', props: {}, on: {
+    press: { action: 'save', confirm: { title: 'Save?', message: 'Overwrite?' } },
+  } })).toThrow('Expected one action')
+})
+
 test('unknown actions and action arrays never dispatch', () => {
   expect(() =>
     ui.render({ type: 'Trigger', props: {}, on: { press: { action: 'toString' } } }),
   ).toThrow('Unknown action')
   expect(() =>
     ui.render({ type: 'Trigger', props: {}, on: { press: [{ action: 'save' }] } }),
-  ).toThrow('one parameterless action')
+  ).toThrow('Expected one action')
 })
 
 test.each(['absent', 'root'])('rejects a missing or circular child: %s', (id) => {

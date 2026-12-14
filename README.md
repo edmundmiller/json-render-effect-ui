@@ -15,7 +15,9 @@ return h.section.children(validated.cards.map(card => ui.render(card)))
 
 Keep `type` and `props` from `catalog.validate`. For a tree, call `ui.tree(spec)` instead. Pass `{ stateModel, actions }` as the third argument to `renderer`. Type `actions` as `Record<string, typeof Message.Type>` so it covers the host's full message union. Each registry entry receives its Zod-parsed props and `{ children, bindings, action }`. Use `bindings` to map recognized paths to edits, and `action('press')` to select a registered message, as in [the demo](demo/renderer-demo.ts). The app's `update` handles writes and commands.
 
-Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. It supports one parameterless action per requested event. Slots, action sequences and spec-provided initial state are outside this prototype.
+For parameterized actions, type the registry as `Actions<typeof Message.Type>`. For example, `{ action: 'rename', params: { team: { $state: '/team' } } }` can map to `rename: ({ team }) => Message.EditedTeam({ team: z.string().parse(team) })`. Factories receive an empty object when params are absent. Keep them pure: `action('press')` resolves params against the view's model and constructs a message; Effect UI dispatches it on click. Static messages reject nonempty params.
+
+Use trusted, validated specs. The tree adapter expects unique child IDs and rejects cycles, missing nodes and unknown components. It supports one action with optional params per requested event. Slots, action sequences and spec-provided initial state are outside this prototype.
 
 ## Stream a tree
 
