@@ -1,15 +1,12 @@
-/* Reindeer Games' setup cards, scoped to the demo. */
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;600&family=Fraunces:wght@500&display=optional');
-
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
   color: #223d35;
-  background: #fbf3e9;
+  background: #e3f0ee;
   font:
-    450 14px 'DM Sans',
+    400 15px system-ui,
     sans-serif;
 }
 main {
@@ -23,12 +20,12 @@ p {
 h1,
 h2 {
   font:
-    500 34px 'Fraunces',
-    serif;
+    600 28px system-ui,
+    sans-serif;
   letter-spacing: -0.65px;
 }
 h1 {
-  font-size: clamp(36px, 9vw, 60px);
+  font-size: clamp(27px, 6.5vw, 44px);
   line-height: 1.02;
   letter-spacing: -1.5px;
 }
@@ -40,9 +37,9 @@ p {
 }
 .card {
   padding: 25px;
-  border: 1px solid #e8ddce;
+  border: 1px solid #c7deda;
   border-radius: 20px;
-  background: #fffdf6;
+  background: white;
 }
 .card h2 {
   margin-bottom: 24px;

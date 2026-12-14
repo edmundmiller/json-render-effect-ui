@@ -3,11 +3,11 @@ import { Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { z } from 'zod'
-import { eventCatalog, scoringCards } from './catalog'
+import { notes, cards } from './catalog'
 import { renderer } from '../src/index'
 
 const components = {
-  ...eventCatalog.data.components,
+  ...notes.data.components,
   Panel: { props: z.object({}) },
   Team: { props: z.object({ name: z.string() }) },
   Field: { props: z.object({ value: z.string() }) },
@@ -27,6 +27,7 @@ const spec: Spec = {
   },
 }
 const Message = UiSchema.TaggedEnum({ EditedTeam: { team: Schema.String }, ResetTeam: {} })
+const actions: Record<string, typeof Message.Type> = { resetTeam: Message.ResetTeam() }
 const initial = { team: 'Snow Angels' }
 export const Demo = Html.component({
   name: 'RendererDemo',
@@ -40,14 +41,13 @@ export const Demo = Html.component({
   },
   view(h, model) {
     const ui = renderer(
-      h,
       components,
       {
-        Panel: (h, _, { children }) => h.section.class('card setup-card').children(children),
-        Team: (h, { name }) => h.h2.children([name.trim() || 'Unnamed team']),
-        Field: (h, { value }, { bindings }) => {
+        Panel: (_, { children }) => h.section.class('card').children(children),
+        Team: ({ name }) => h.h2.children([name.trim() || 'Unnamed team']),
+        Field: ({ value }, { bindings }) => {
           if (bindings.value !== '/team') throw new Error('Expected a team binding')
-          return h.label.class('setup-field').children([
+          return h.label.children([
             'Team name',
             h.input
               .attr('aria-label', 'Team name')
@@ -56,23 +56,19 @@ export const Demo = Html.component({
               .on('input', ({ value }) => Message.EditedTeam({ team: value })),
           ])
         },
-        Button: (h, { label }, { action }) => {
-          if (action('press') !== 'resetTeam') throw new Error('Unknown team action')
-          return h.button.class('button primary').on('click', Message.ResetTeam()).children([label])
-        },
-        ScoringRule: (h, { title, description }) =>
-          h.section
-            .class('card setup-card')
-            .children([h.h2.children([title]), h.p.children([description])]),
+        Button: ({ label }, { action }) => h.button.on('click', action('press')).children([label]),
+        Note: ({ title, description }) =>
+          h.section.class('card').children([h.h2.children([title]), h.p.children([description])]),
       },
-      model,
+      { stateModel: model, actions },
     )
     return h.div.children([
-      h.h1.children(['Reindeer Games']),
-      h.p.class('subtle').children(['Try a team name. This preview never saves to the board.']),
+      h.h1.children(['json-render for Effect UI']),
+      h.p
+        .class('subtle')
+        .children(['Edit the team name to see the heading update, then reset it.']),
       ui.tree(spec),
-      h.h2.children(['Scoring rules']),
-      ...scoringCards.map((card) => ui.render(card)),
+      ...cards.map((card) => ui.render(card)),
     ])
   },
 })

@@ -1,22 +1,26 @@
 import { resolveBindings, resolveElementProps, type Spec, type UIElement } from '@json-render/core'
 import type { View } from 'effect/ui'
-import type { Html } from 'effect/ui/html'
 import type { z } from 'zod'
 
 type Context<M> = {
   children: View.Content<M>[]
   bindings: Record<string, string>
-  action: (event: string) => string
+  action: (event: string) => M
 }
 
 // The host supplies its own model projection and maps paths and actions to messages.
 export function renderer<M, P extends Record<string, unknown>>(
-  h: Html.H<M>,
   components: { [K in keyof P]: { props: z.ZodType<P[K]> } },
   views: {
-    [K in keyof P]: (h: Html.H<M>, props: P[K], context: Context<M>) => View.Content<M>
+    [K in keyof P]: (props: P[K], context: Context<M>) => View.Content<M>
   },
-  stateModel: Record<string, unknown> = {},
+  {
+    stateModel = {},
+    actions = {},
+  }: {
+    stateModel?: Record<string, unknown>
+    actions?: Record<string, M>
+  } = {},
 ) {
   function render(element: UIElement, children: View.Content<M>[] = []) {
     const { type, props } = element
@@ -25,7 +29,7 @@ export function renderer<M, P extends Record<string, unknown>>(
     }
     const ctx = { stateModel }
     const schema = components[type]!.props
-    return views[type]!(h, schema.parse(resolveElementProps(props, ctx)), {
+    return views[type]!(schema.parse(resolveElementProps(props, ctx)), {
       children,
       bindings: resolveBindings(props, ctx) ?? {},
       action(event) {
@@ -37,7 +41,10 @@ export function renderer<M, P extends Record<string, unknown>>(
         ) {
           throw new Error(`Expected one parameterless action for ${event}`)
         }
-        return binding.action
+        if (!Object.hasOwn(actions, binding.action)) {
+          throw new Error(`Unknown action: ${binding.action}`)
+        }
+        return actions[binding.action]!
       },
     })
   }

@@ -1,7 +1,7 @@
 import { defineCatalog, defineSchema } from '@json-render/core'
 import { z } from 'zod'
 
-const RuleProps = z.object({ title: z.string(), description: z.string() })
+const NoteProps = z.object({ title: z.string(), description: z.string() })
 const schema = defineSchema((s) => ({
   spec: s.object({
     cards: s.array(
@@ -11,28 +11,28 @@ const schema = defineSchema((s) => ({
   catalog: s.object({ components: s.map({ props: s.zod(), description: s.string() }) }),
 }))
 
-export const eventCatalog = defineCatalog(schema, {
+export const notes = defineCatalog(schema, {
   components: {
-    ScoringRule: {
-      props: RuleProps,
-      description: 'A confirmed scoring rule, displayed at the referee desk.',
+    Note: {
+      props: NoteProps,
+      description: 'A short explanation of a renderer feature.',
     },
   },
 })
 
-const content = eventCatalog.validate({
+const content = notes.validate({
   cards: [
     {
-      type: 'ScoringRule',
+      type: 'Note',
       props: {
-        title: 'You call it. We count it.',
+        title: 'One model, two views',
         description:
-          'Every game counts equally. Ben calls a strict finishing order: no tied finishes. Points count down from the number of teams to 1. Highest total wins; equal overall totals share ranks.',
+          'The heading reads $state. The input uses $bindState to edit the same team name. Reset name sends a message to Effect UI. This note comes from a separate cards[] spec.',
       },
     },
   ],
 })
 if (!content.success || !content.data) {
-  throw new Error('Invalid scoring rule catalog')
+  throw new Error('Invalid note catalog')
 }
-export const scoringCards = content.data.cards
+export const cards = content.data.cards

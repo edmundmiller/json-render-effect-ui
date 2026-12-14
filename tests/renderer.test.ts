@@ -1,9 +1,12 @@
 import { Effect } from 'effect'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
-import { test } from 'vitest'
+import { View } from 'effect/ui'
+import { expect, test } from 'vitest'
+import { z } from 'zod'
+import { renderer } from '../src/index'
 import { Demo } from '../demo/renderer-demo'
 
-test('the bound team and preview reset together without saving or replacing the rule', () =>
+test('the bound team and preview reset together without replacing the custom card', () =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Demo, {})
     const field = HtmlLocator.role('textbox', { name: 'Team name' })
@@ -14,5 +17,58 @@ test('the bound team and preview reset together without saving or replacing the 
     s.expectNone()
     s.expect(field).toHaveValue('Snow Angels')
     s.expect(HtmlLocator.role('heading', { name: 'Snow Angels' })).toExist()
-    s.expect(HtmlLocator.role('heading', { name: 'You call it. We count it.' })).toExist()
+    s.expect(HtmlLocator.role('heading', { name: 'One model, two views' })).toExist()
   }).pipe(Effect.scoped, Effect.runPromise))
+
+const ui = renderer(
+  {
+    Section: { props: z.object({ title: z.string() }) },
+    Trigger: { props: z.object({}) },
+  },
+  {
+    Section: ({ title }, { children }) =>
+      View.text(title + children.map((child) => View.textOf(View.toNode(child))).join('')),
+    Trigger: (_, { action }) => View.text(action('press')),
+  },
+  { stateModel: { nested: { name: 'Second' } }, actions: { save: 'Saved', cancel: 'Cancelled' } },
+)
+
+test('nested children follow spec order and resolve state before validating props', () => {
+  const output = ui.tree({
+    root: 'root',
+    elements: {
+      last: { type: 'Trigger', props: {}, on: { press: { action: 'save' } } },
+      root: { type: 'Section', props: { title: 'First' }, children: ['nested', 'last'] },
+      nested: {
+        type: 'Section',
+        props: { title: { $state: '/nested/name' } },
+        children: ['first'],
+      },
+      first: { type: 'Trigger', props: {}, on: { press: { action: 'cancel' } } },
+    },
+  })
+  expect(View.textOf(View.toNode(output))).toBe('FirstSecondCancelledSaved')
+})
+
+test('a different catalog cannot supply style in place of the required title', () => {
+  expect(() => ui.render({ type: 'Section', props: { style: {} } })).toThrow(z.ZodError)
+  expect(() => ui.render({ type: 'constructor', props: {} })).toThrow('Unknown component')
+})
+
+test('unknown actions and action arrays never dispatch', () => {
+  expect(() =>
+    ui.render({ type: 'Trigger', props: {}, on: { press: { action: 'toString' } } }),
+  ).toThrow('Unknown action')
+  expect(() =>
+    ui.render({ type: 'Trigger', props: {}, on: { press: [{ action: 'save' }] } }),
+  ).toThrow('one parameterless action')
+})
+
+test.each(['absent', 'root'])('rejects a missing or circular child: %s', (id) => {
+  expect(() =>
+    ui.tree({
+      root: 'root',
+      elements: { root: { type: 'Section', props: { title: 'A' }, children: [id] } },
+    }),
+  ).toThrow(`Missing or repeated element: ${id}`)
+})
