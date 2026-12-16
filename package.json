@@ -17,7 +17,8 @@
   "files": ["dist/*.js", "dist/*.d.ts"],
   "scripts": {
     "dev": "vite",
-    "check": "npm run typecheck && npm test && npm run size",
+    "check": "npm run lint && npm run typecheck && npm test && npm run size",
+    "lint": "eslint src demo tests",
     "typecheck": "effect-tsgo tsc --noEmit",
     "size": "npm run build && node scripts/size.mjs",
     "test": "vitest run",
@@ -31,7 +32,9 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.78.0",
+    "@typescript-eslint/parser": "8.76.0",
     "esbuild": "0.28.2",
+    "eslint": "10.17.0",
     "pako": "2.1.0",
     "typescript": "6.0.3",
     "vite": "8.3.8",
