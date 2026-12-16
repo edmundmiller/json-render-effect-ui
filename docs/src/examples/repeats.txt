@@ -1,0 +1,3 @@
+props:  { label: { $item: 'name' } }  // 'Cranberry'
+params: { path:  { $item: 'name' } }  // '/teams/1/name'
+params: { index: { $index: true } }   // 1

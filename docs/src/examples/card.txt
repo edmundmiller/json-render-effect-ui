@@ -1,0 +1,4 @@
+const card = ui.renderResult({ type: 'Button', props: { label: 42 } })
+if (Result.isFailure(card)) {
+  console.log(card.failure._tag) // InvalidProps
+}

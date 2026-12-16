@@ -1,12 +1,26 @@
 import { Effect, Predicate, Schema } from 'effect'
 import { Html } from 'effect/ui/html'
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
+import { Locator } from 'effect/ui/testing'
 import { UiSchema, View } from 'effect/ui'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 import { action, renderer, type Actions } from '../src/index'
 import { Demo } from '../demo/renderer-demo'
 import { notes, cards } from '../demo/catalog'
+import { Board } from '../docs/src/examples/scoreboard'
+
+test('the docs scoreboard scores only the selected team and resets both scores', () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(Board, {})
+    scene.expect(Locator.text('Cranberry: 3')).toExist()
+    scene.click(HtmlLocator.role('button', { name: 'Cranberry' }))
+    scene.expect(Locator.text('Evergreen: 4')).toExist()
+    scene.expect(Locator.text('Cranberry: 4')).toExist()
+    scene.click(HtmlLocator.role('button', { name: 'Reset' }))
+    scene.expect(Locator.text('Evergreen: 4')).toExist()
+    scene.expect(Locator.text('Cranberry: 3')).toExist()
+  }).pipe(Effect.scoped, Effect.runPromise))
 
 function renderNotes<M>(h: Html.H<M>): View.Content<M>[] {
   const catalog = renderer(notes.data.components, {

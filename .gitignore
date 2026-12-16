@@ -6,3 +6,4 @@ dist/*
 !dist/catalog.d.ts
 .amp/
 /repos/effect/
+docs/.astro/

@@ -1,0 +1,67 @@
+---
+// Adapted from Effect-TS/website's DocShell and DocsMobileBar for a single guide.
+import { Menu, ChevronDown } from '@lucide/astro'
+import SidebarTree from './SidebarTree.astro'
+import SidebarLink from './SidebarLink.astro'
+import '../theme.css'
+
+const railClass = 'sticky top-[var(--sticky-header-height)] max-h-[calc(100vh_-_var(--sticky-header-height))] overflow-y-auto px-4 py-8'
+const sections = {
+  'Getting started': { '#intro': 'Introduction', '#start': 'Installation' },
+  Renderer: {
+    '#catalog': 'Catalog and views', '#actions': 'Actions and repeats',
+    '#errors': 'Typed errors', '#stream': 'Streaming', '#patterns': 'App patterns',
+  },
+  'Coding agents': { '#prompt': 'Copy a prompt', '../agent-guide.md': 'Agent guide ↗' },
+}
+const examples = {
+  '#example': 'Scoreboard', '#components': 'Component schemas', '#spec': 'JSON spec',
+  '#model': 'Model and update', '#view': 'View and actions', '#card': 'Invalid card', '#adapter': 'Stream adapter',
+}
+---
+<!doctype html>
+<html lang="en" class="dark" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documentation · json-render-effect-ui</title>
+    <meta name="description" content="Render a JSON scoreboard with Effect UI, wire typed actions and stream patches. Includes a prompt and guide for coding agents." />
+  </head>
+  <body class="bg-background text-foreground">
+    <nav aria-label="Site" class="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur-sm">
+      <div class="mx-auto flex h-16 max-w-352 items-center gap-6 px-4 text-sm text-navigation-foreground">
+        <a href="#intro" class="mr-auto font-semibold tracking-tight text-foreground sm:mr-2 sm:text-lg"><span aria-hidden="true" class="mr-2 font-mono">{'{ }'}</span>json-render-effect-ui</a>
+        <a href="#intro" aria-current="page" class="hidden text-foreground sm:block">Docs</a>
+        <a href="../" class="hover:text-foreground">Live demo</a>
+        <a href="../agent-guide.md" class="hidden hover:text-foreground sm:block">Agent guide</a>
+        <a href="https://github.com/edmundmiller/json-render-effect-ui" class="ml-auto hidden hover:text-foreground sm:block">GitHub ↗</a>
+      </div>
+    </nav>
+    <nav aria-label="Docs" class="sticky top-16 z-40 border-b border-border bg-background/95 backdrop-blur-sm lg:hidden">
+      <details id="mobile-nav" class="group/menu">
+        <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
+          <Menu class="size-5" /> Docs <ChevronDown class="ml-auto size-4 group-open/menu:rotate-180" />
+        </summary>
+        <div class="absolute inset-x-0 top-full max-h-[60vh] overflow-y-auto border-y border-border bg-background p-4">
+          <SidebarTree sections={{...sections, 'Examples on this page': examples}} />
+          <SidebarLink href="https://github.com/edmundmiller/json-render-effect-ui" class="text-sm">GitHub ↗</SidebarLink>
+        </div>
+      </details>
+    </nav>
+    <div class="mx-auto grid w-full max-w-352 grid-cols-1 lg:grid-cols-[240px_1fr] xl:grid-cols-[240px_1fr_240px]">
+      <aside aria-label="Docs sidebar" class="hidden border-r border-border lg:block">
+        <div class={railClass}>
+          <SidebarTree sections={sections} />
+        </div>
+      </aside>
+      <main class="min-w-0 px-6 py-12 lg:px-12 lg:py-16"><slot /></main>
+      <aside aria-label="Page outline" class="hidden border-l border-border xl:block">
+        <div class={railClass}>
+          <h2 class="mb-2 py-2.5 text-sm font-semibold text-navigation-heading">Examples on this page</h2>
+          {Object.entries(examples).map(([href, text]) => <SidebarLink href={href} class="-mx-2 px-2 py-1.5 text-sm">{text}</SidebarLink>)}
+        </div>
+      </aside>
+    </div>
+    <script src="../../copy.js"></script>
+  </body>
+</html>

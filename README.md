@@ -30,7 +30,9 @@ const ui = renderer(starterCatalog.data.components, {
 
 Run `npm ci` and `npm run dev`. The demo replays local JSON patches through `streamSpec`, with no model request or API key. Scoreboard adds a repeated `Row` to the starter catalog. Give a team points to see `$index` resolve against the current standings. Starter uses only catalog components for a live vote. Replay resets the selected example. The [binding example](demo/renderer-demo.ts) remains covered by the scene tests.
 
-`npm run demo` builds the static site in `dist/demo`. Pushes to `main` rebuild and publish it to GitHub Pages.
+`npm run dev` builds the docs before starting Vite. Run `npm run docs` after editing the guide and refresh `/docs/`. The Astro site adapts the [Effect website](https://github.com/Effect-TS/website/tree/8db5a6179a41ed4c42f660a677bf834f2bb42fb6/apps/web) `DocShell`, sidebar components, Tailwind theme and Expressive Code configuration for a single guide.
+
+`npm run check` includes `npm run demo`, which builds the docs and demo together in `dist/demo` for GitHub Pages. Pushes to `main` publish that build.
 
 ## Use in a view
 

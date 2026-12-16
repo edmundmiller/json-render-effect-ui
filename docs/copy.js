@@ -1,11 +1,15 @@
 const sections = [...document.querySelectorAll('article section')]
-const links = document.querySelectorAll('aside a[href^="#"]')
+const links = document.querySelectorAll('aside a[href^="#"], #mobile-nav a[href^="#"]')
+const menu = document.querySelector('#mobile-nav')
+menu.addEventListener('click', event => {
+  if (event.target.closest('a')) menu.open = false
+})
 
 function highlightSection() {
   const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
   const current = atEnd ? sections.at(-1) : sections.findLast(section => section.getBoundingClientRect().top <= 140)
   for (const link of links) {
-    if (link.hash === `#${current?.id ?? 'intro'}`) link.setAttribute('aria-current', 'location')
+    if (link.hash === `#${current?.id ?? 'intro'}`) link.setAttribute('aria-current', 'page')
     else link.removeAttribute('aria-current')
   }
 }

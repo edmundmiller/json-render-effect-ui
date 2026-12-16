@@ -1,0 +1,72 @@
+---
+import { Code } from 'astro-expressive-code/components'
+import DocShell from '../../components/DocShell.astro'
+import install from '../../examples/install.sh?raw'
+import example from '../../examples/scoreboard.ts?raw'
+import repeats from '../../examples/repeats.txt?raw'
+import card from '../../examples/card.txt?raw'
+import patches from '../../examples/patches.jsonl?raw'
+import adapter from '../../examples/adapter.ts?raw'
+import task from '../../examples/prompt.txt?raw'
+---
+
+<DocShell>
+<article class="prose prose-effect max-w-none">
+  <section id="intro">
+    <h1>Introduction</h1>
+    <p><strong>json-render-effect-ui</strong> turns a JSON spec into typed Effect UI views. Your app owns the model, handles messages and runs commands.</p>
+    <p>Build a scoreboard like the one in the <a href="../">live demo</a>. A spec describes which teams to show. Clicking a team sends a message to your app’s <code>update</code> function.</p>
+  </section>
+  <section id="start">
+    <h2>Installation</h2>
+    <p>These examples use <strong>json-render-effect-ui 0.2.0</strong> with Effect 4.2 or later, @json-render/core 0.23.1 and Zod ^4.3.6. Version 0.1.0 lacks <code>rendererFor</code> and the typed error APIs.</p>
+    <p>If npm still lists 0.1.0 as latest, install the 0.2.0 release commit:</p>
+    <div class="not-prose" id="install"><Code code={install} lang="bash" meta="wrap showLineNumbers=false" /></div>
+    <p>Once npm lists 0.2.0, use <code>npm install json-render-effect-ui@0.2.0</code>.</p>
+    <p>Prefer to hand this to a coding agent? <a href="#prompt">Copy the scoreboard prompt</a> or give it the <a href="../agent-guide.md">Markdown guide</a>.</p>
+  </section>
+  <section id="catalog">
+    <h2>Catalog and views</h2>
+    <p>Give each allowed component a props decoder and a view with the same name. The renderer resolves expressions before decoding. You can mix synchronous Effect Schema decoders and Zod schemas.</p>
+    <div class="not-prose" id="example"><Code code={example} lang="ts" title="scoreboard.ts" /></div>
+    <p>Mount <code>Board</code> as an Effect UI component. Click Cranberry: its score rises from 3 to 4. Reset restores both scores. The host owns the model and update loop throughout.</p>
+  </section>
+  <section id="actions">
+    <h2>Actions and repeats</h2>
+    <p><code>rendererFor(Message)</code> infers the full message union, including Reset. Inside the button view, <code>action('press')</code> reads <code>on.press</code>. The registry’s <code>action(schema, makeMessage)</code> decodes the params and constructs Score during rendering. The click dispatches it. Keep factories pure and run commands in the host.</p>
+    <p>The List renders once. Its children repeat for every team. For Cranberry, the same expression has two meanings by design:</p>
+    <div class="not-prose" id="repeats"><Code code={repeats} lang="ts" /></div>
+    <p>To get the value, read <code>model.teams[index]</code> from the same array you passed to <code>stateModel</code>. Check that the row exists before using it. If a command can outlive a reorder, capture its stable ID first. For edits, <code>$bindItem: 'name'</code> in a prop supplies both the value and a path in <code>bindings</code>.</p>
+  </section>
+  <section id="errors">
+    <h2>Typed errors</h2>
+    <p>Decode a complete input with <code>SpecSchema</code> to check structure. A valid shape can still reference a missing child. Use <code>treeResult</code> for a root and its descendants, or <code>renderResult</code> for one element, such as a card in an ordered array.</p>
+    <div class="not-prose" id="card"><Code code={card} lang="ts" /></div>
+    <p>Check the <code>RenderError</code> tag: <code>InvalidExpression</code> means resolution failed, <code>InvalidProps</code> means decoding failed, and <code>InvalidActionParams</code> points to the action. The plain <code>tree</code> and <code>render</code> methods throw. Exceptions in your own views and factories still escape the Result.</p>
+  </section>
+  <section id="stream">
+    <h2>Streaming</h2>
+    <p>In a host command or subscription, feed <code>specStream</code> an async iterable of strings or UTF-8 bytes. Send one JSON patch per line. For example, these two lines build an empty List:</p>
+    <div class="not-prose" id="patches"><Code code={patches} lang="json" /></div>
+    <p>Add Received and Failed to your host messages. This adapter maps the lazy stream to those messages:</p>
+    <div class="not-prose" id="adapter"><Code code={adapter} lang="ts" /></div>
+    <p>Store each snapshot and pass <code>loading</code> alongside <code>stateModel</code> in the renderer options. While loading, defer buttons until their actions arrive. Missing nodes can appear later. The final frame switches back to strict rendering. On failure, clear loading and show an error instead of waiting for a final frame.</p>
+  </section>
+  <section id="patterns">
+    <h2>App patterns</h2>
+    <p><strong>Scoring notes.</strong> Keep each validated card’s type and props. Map the array through <code>renderResult</code> in order so one bad card can show its own fallback.</p>
+    <p><strong>Coaching reports.</strong> Render nested sections with <code>treeResult</code>. If analysis arrives later, read <code>annotation('vision')</code> on the moment element and check its shape and freshness before display.</p>
+    <p><strong>Move recommendations.</strong> Give local and generated moves one catalog. Route Play to a host message and recheck legality against the current board.</p>
+    <p><strong>Scheduling.</strong> Render proposed times as choices. Let the host check availability and confirmation before it books anything.</p>
+  </section>
+  <section id="prompt">
+    <h2>Give this to a coding agent</h2>
+    <header class="flex items-center justify-between gap-3 text-sm">
+      <a href="../agent-guide.md">Agent guide (Markdown)</a>
+      <button class="cursor-pointer rounded-md border border-border px-3 py-2 font-medium text-foreground hover:bg-muted" data-copy="task">Copy prompt</button>
+    </header>
+    <pre id="task" class="whitespace-pre-wrap break-words border border-border">{task.trim()}</pre>
+  </section>
+  <footer class="flex justify-between text-sm"><a href="../">← Live demo</a><a href="#intro">Back to top ↑</a></footer>
+</article>
+</DocShell>

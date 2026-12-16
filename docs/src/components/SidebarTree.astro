@@ -1,0 +1,16 @@
+---
+import SidebarGroup from './SidebarGroup.astro'
+import SidebarLink from './SidebarLink.astro'
+
+interface Props {
+  sections: Record<string, Record<string, string>>
+}
+---
+
+{Object.entries(Astro.props.sections).map(([label, links]) => (
+  <SidebarGroup label={label} open>
+    {Object.entries(links).map(([href, text]) => (
+      <li><SidebarLink href={href} class="py-1.5 pl-3 text-sm">{text}</SidebarLink></li>
+    ))}
+  </SidebarGroup>
+))}
