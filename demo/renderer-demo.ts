@@ -1,10 +1,10 @@
 import type { Spec } from '@json-render/core'
-import { Schema } from 'effect'
+import { Result, Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { z } from 'zod'
 import { notes, cards } from './catalog'
-import { renderer } from '../src/index'
+import { renderer, type RenderError } from '../src/index'
 
 const components = {
   ...notes.data.components,
@@ -62,13 +62,14 @@ export const Demo = Html.component({
       },
       { stateModel: model, actions },
     )
+    const fallback = (error: RenderError) => h.p.children([error.message])
     return h.div.children([
       h.h1.children(['json-render for Effect UI']),
       h.p
         .class('subtle')
         .children(['Edit the team name to see the heading update, then reset it.']),
-      ui.tree(spec),
-      ...cards.map((card) => ui.render(card)),
+      Result.getOrElse(ui.treeResult(spec), fallback),
+      ...cards.map((card) => Result.getOrElse(ui.renderResult(card), fallback)),
     ])
   },
 })

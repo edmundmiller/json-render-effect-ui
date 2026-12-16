@@ -1,10 +1,10 @@
 import type { Spec } from '@json-render/core'
-import { Schema } from 'effect'
+import { Result, Schema } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { Html } from 'effect/ui/html'
 import { z } from 'zod'
 import { starterCatalog } from '../src/catalog'
-import { renderer, type Actions } from '../src/index'
+import { action, renderer, type Actions } from '../src/index'
 
 export const board: Spec = {
   root: 'game',
@@ -49,7 +49,7 @@ export const Message = UiSchema.TaggedEnum({
   Scored: { index: Schema.Int }, Reset: {}, Voted: {},
 })
 const actions: Actions<typeof Message.Type> = {
-  score: ({ index }) => Message.Scored({ index: z.int().parse(index) }),
+  score: action(Schema.Struct({ index: Schema.Int }), ({ index }) => Message.Scored({ index })),
   reset: Message.Reset(), vote: Message.Voted(),
 }
 
@@ -84,6 +84,6 @@ export const Preview = Html.component({
       loading: frame.loading, actions,
       stateModel: { teams, tally: `${votes} ${votes === 1 ? 'vote' : 'votes'} for another relay` },
     })
-    return ui.tree(frame.spec)
+    return Result.getOrElse(ui.treeResult(frame.spec), error => h.p.children([error.message]))
   },
 })
