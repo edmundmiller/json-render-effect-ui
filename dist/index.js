@@ -1,4 +1,5 @@
 import { createSpecStreamCompiler, evaluateVisibility, getByPath, resolveActionParam, resolveBindings, resolveElementProps, resolveRepeatItemStatePath, resolveRepeatStatePath, splitRepeatVisibility, } from '@json-render/core';
+import { Data, Result, Schema } from 'effect';
 import { View } from 'effect/ui';
 /** Yield detached model snapshots from a json-render SpecStream, including the final unterminated line. */
 export async function* streamSpec(chunks, initial = { root: '', elements: {} }) {
@@ -15,33 +16,81 @@ export async function* streamSpec(chunks, initial = { root: '', elements: {} }) 
     compiler.push(decoder.decode());
     yield { spec: compiler.getResult(), loading: false };
 }
+export class MissingElement extends Data.TaggedError('MissingElement') {
+}
+export class RepeatedElement extends Data.TaggedError('RepeatedElement') {
+}
+export class UnknownComponent extends Data.TaggedError('UnknownComponent') {
+}
+export class InvalidExpression extends Data.TaggedError('InvalidExpression') {
+}
+export class InvalidProps extends Data.TaggedError('InvalidProps') {
+}
+export class MissingAction extends Data.TaggedError('MissingAction') {
+}
+export class UnknownAction extends Data.TaggedError('UnknownAction') {
+}
+export class UnsupportedActionOptions extends Data.TaggedError('UnsupportedActionOptions') {
+}
+export class InvalidActionParams extends Data.TaggedError('InvalidActionParams') {
+}
+export class MissingSequence extends Data.TaggedError('MissingSequence') {
+}
+// A view calls action() synchronously and expects M. Unwind only renderer failures, never host defects.
+class RenderFailure {
+    error;
+    constructor(error) {
+        this.error = error;
+    }
+}
+function fail(error) {
+    throw new RenderFailure(error);
+}
+function resolve(location, run) {
+    try {
+        return run();
+    }
+    catch (cause) {
+        fail(new InvalidExpression({ ...location, cause }));
+    }
+}
+function attempt(run) {
+    try {
+        return Result.succeed(run());
+    }
+    catch (error) {
+        if (error instanceof RenderFailure)
+            return Result.fail(error.error);
+        throw error;
+    }
+}
 function isFactory(entry) {
     return typeof entry === 'function';
 }
-function prepare(binding, actions, ctx) {
+function prepare(binding, actions, ctx, location) {
     if (Object.keys(binding).some((key) => key !== 'action' && key !== 'params')) {
-        throw new Error(`Unsupported action options for ${binding.action}`);
+        fail(new UnsupportedActionOptions({ ...location, message: `Unsupported action options for ${binding.action}` }));
     }
     if (!Object.hasOwn(actions, binding.action))
-        throw new Error(`Unknown action: ${binding.action}`);
+        fail(new UnknownAction({ ...location, message: `Unknown action: ${binding.action}` }));
     const message = actions[binding.action];
     const params = Object.entries(binding.params ?? {});
     if (!isFactory(message)) {
         if (params.length)
-            throw new Error(`Action ${binding.action} requires a message factory for params`);
+            fail(new InvalidActionParams({ ...location, message: `Action ${binding.action} requires a message factory for params` }));
         return () => message;
     }
     return (stateModel) => {
         const current = { ...ctx, stateModel };
-        const resolved = params.map(([key, value]) => [key, resolveActionParam(value, current)]);
+        const resolved = resolve(location, () => params.map(([key, value]) => [key, resolveActionParam(value, current)]));
         return message(Object.fromEntries(resolved));
     };
 }
-function repeatChildren(repeat, ctx, filter, children) {
-    const path = resolveRepeatStatePath(repeat.statePath, ctx.repeatBasePath);
+function repeatChildren(repeat, ctx, location, filter, children) {
+    const path = resolve(location, () => resolveRepeatStatePath(repeat.statePath, ctx.repeatBasePath));
     if (path === undefined)
         return [];
-    const items = getByPath(ctx.stateModel, path);
+    const items = resolve(location, () => getByPath(ctx.stateModel, path));
     if (!Array.isArray(items))
         return [];
     return items.flatMap((item, index) => {
@@ -51,11 +100,14 @@ function repeatChildren(repeat, ctx, filter, children) {
             repeatIndex: index,
             repeatBasePath: resolveRepeatItemStatePath(path, index),
         };
-        if (!evaluateVisibility(filter, scope))
+        if (!resolve(location, () => evaluateVisibility(filter, scope)))
             return [];
         const value = repeat.key && typeof item === 'object' ? item?.[repeat.key] : undefined;
         return children(scope, String(value ?? index));
     });
+}
+export function rendererFor(_message) {
+    return (components, views, options) => renderer(components, views, options);
 }
 export function renderer(components, views, { stateModel = {}, actions = {}, loading = false, sequence, } = {}) {
     function render(element, children = []) {
@@ -64,35 +116,37 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
     function known(type) {
         return Object.hasOwn(components, type) && Object.hasOwn(views, type);
     }
-    function renderInScope(element, children, ctx) {
+    function renderInScope(element, children, ctx, id) {
         const { type, props } = element;
+        const location = { id, component: type };
         if (!known(type)) {
-            throw new Error(`Unknown component: ${type}`);
+            fail(new UnknownComponent({ ...location, message: `Unknown component: ${type}` }));
         }
         const schema = components[type].props;
-        const parsed = schema.safeParse(resolveElementProps(props, ctx));
-        if (!parsed.success) {
+        const resolved = resolve(location, () => resolveElementProps(props, ctx));
+        const parsed = Schema.isSchema(schema) ? Schema.decodeUnknownResult(schema)(resolved) : fromZod(schema.safeParse(resolved));
+        if (parsed._tag === 'Failure') {
             if (loading)
                 return View.text('');
-            throw parsed.error;
+            fail(new InvalidProps({ ...location, cause: parsed.failure }));
         }
-        return views[type](parsed.data, {
+        return views[type](parsed.success, {
             loading,
             children,
             annotation: (name) => Object.hasOwn(element, name) ? Reflect.get(element, name) : undefined,
-            bindings: resolveBindings(props, ctx) ?? {},
+            bindings: resolve(location, () => resolveBindings(props, ctx)) ?? {},
             action(event) {
-                const binding = element.on?.[event];
+                const binding = element.on && Object.hasOwn(element.on, event) ? element.on[event] : undefined;
                 if (!binding || (Array.isArray(binding) && !binding.length)) {
-                    throw new Error(`Missing action for ${event}`);
+                    fail(new MissingAction({ ...location, event, message: `Missing action for ${event}` }));
                 }
                 const list = Array.isArray(binding) ? binding : [binding];
-                const steps = list.map((item) => prepare(item, actions, ctx));
+                const steps = list.map((item) => prepare(item, actions, ctx, { ...location, event, action: item.action }));
                 if (steps.length === 1)
                     return steps[0](stateModel);
                 if (!sequence)
-                    throw new Error(`Multiple actions for ${event} require a sequence handler`);
-                return sequence(steps);
+                    fail(new MissingSequence({ ...location, event, message: `Multiple actions for ${event} require a sequence handler` }));
+                return sequence(steps.map(step => state => unwrap(attempt(() => step(state)))));
             },
         });
     }
@@ -106,7 +160,8 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
                 return () => View.text('');
             }
             if (!element || seen.has(id)) {
-                throw new Error(`Missing or repeated element: ${id}`);
+                const Failure = element ? RepeatedElement : MissingElement;
+                fail(new Failure({ id, message: `Missing or repeated element: ${id}` }));
             }
             seen.add(id);
             const children = element.children?.map(visit).filter(child => child !== undefined) ?? [];
@@ -114,16 +169,17 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
                 return children.map((child) => child(ctx, key)).filter((node) => node !== undefined);
             }
             const { repeat, visible } = element;
+            const location = { id, component: element.type };
             return (ctx, key) => {
                 const { container, itemFilter } = repeat && ctx.repeatIndex === undefined
-                    ? splitRepeatVisibility(visible)
+                    ? resolve(location, () => splitRepeatVisibility(visible))
                     : { container: visible, itemFilter: undefined };
-                if (!evaluateVisibility(container, ctx))
+                if (!resolve(location, () => evaluateVisibility(container, ctx)))
                     return undefined;
                 const content = repeat
-                    ? repeatChildren(repeat, ctx, itemFilter, renderChildren)
+                    ? repeatChildren(repeat, ctx, location, itemFilter, renderChildren)
                     : renderChildren(ctx);
-                const result = renderInScope(element, content, ctx);
+                const result = renderInScope(element, content, ctx, id);
                 if (key === undefined)
                     return result;
                 const node = View.toNode(result);
@@ -138,5 +194,24 @@ export function renderer(components, views, { stateModel = {}, actions = {}, loa
         const root = visit(spec.root);
         return root ? root({ stateModel }) ?? View.text('') : null;
     }
-    return { render, tree };
+    return {
+        render: (element, children) => unwrap(renderResult(element, children)),
+        tree: (spec, options) => unwrap(treeResult(spec, options)),
+        renderResult, treeResult,
+    };
+    function renderResult(element, children) {
+        return attempt(() => render(element, children));
+    }
+    function treeResult(spec, options) {
+        return attempt(() => tree(spec, options));
+    }
+}
+function fromZod(parsed) {
+    return parsed.success ? Result.succeed(parsed.data) : Result.fail(parsed.error);
+}
+function unwrap(result) {
+    if (Result.isSuccess(result))
+        return result.success;
+    const error = result.failure;
+    throw error instanceof InvalidProps ? error.cause : error;
 }

@@ -14,6 +14,7 @@ import {
   type UIElement,
   type VisibilityCondition,
 } from '@json-render/core'
+import { Data, Result, Schema } from 'effect'
 import { View } from 'effect/ui'
 import type { z } from 'zod'
 
@@ -35,6 +36,48 @@ export async function* streamSpec(
   yield { spec: compiler.getResult(), loading: false }
 }
 
+type Location = { id: string | undefined; component: string }
+type ActionLocation = Location & { event: string; action: string }
+export class MissingElement extends Data.TaggedError('MissingElement')<{ id: string; message: string }> {}
+export class RepeatedElement extends Data.TaggedError('RepeatedElement')<{ id: string; message: string }> {}
+export class UnknownComponent extends Data.TaggedError('UnknownComponent')<Location & { message: string }> {}
+export class InvalidExpression extends Data.TaggedError('InvalidExpression')<Location & { cause: unknown }> {}
+export class InvalidProps extends Data.TaggedError('InvalidProps')<Location & { cause: z.ZodError | Schema.SchemaError }> {}
+export class MissingAction extends Data.TaggedError('MissingAction')<Location & { event: string; message: string }> {}
+export class UnknownAction extends Data.TaggedError('UnknownAction')<ActionLocation & { message: string }> {}
+export class UnsupportedActionOptions extends Data.TaggedError('UnsupportedActionOptions')<ActionLocation & { message: string }> {}
+export class InvalidActionParams extends Data.TaggedError('InvalidActionParams')<ActionLocation & { message: string; cause?: Schema.SchemaError }> {}
+export class MissingSequence extends Data.TaggedError('MissingSequence')<Location & { event: string; message: string }> {}
+
+export type RenderError = MissingElement | RepeatedElement | UnknownComponent | InvalidExpression | InvalidProps | MissingAction
+  | UnknownAction | UnsupportedActionOptions | InvalidActionParams | MissingSequence
+
+// A view calls action() synchronously and expects M. Unwind only renderer failures, never host defects.
+class RenderFailure {
+  constructor(readonly error: RenderError) {}
+}
+
+function fail(error: RenderError): never {
+  throw new RenderFailure(error)
+}
+
+function resolve<A>(location: Location, run: () => A): A {
+  try {
+    return run()
+  } catch (cause) {
+    fail(new InvalidExpression({ ...location, cause }))
+  }
+}
+
+function attempt<A>(run: () => A): Result.Result<A, RenderError> {
+  try {
+    return Result.succeed(run())
+  } catch (error) {
+    if (error instanceof RenderFailure) return Result.fail(error.error)
+    throw error
+  }
+}
+
 type Factory<M> = (params: Record<string, unknown>) => M
 export type Actions<M> = Record<string, M | Factory<M>>
 export type ActionStep<M> = (stateModel: Record<string, unknown>) => M
@@ -43,20 +86,20 @@ function isFactory<M>(entry: M | Factory<M>): entry is Factory<M> {
   return typeof entry === 'function'
 }
 
-function prepare<M>(binding: ActionBinding, actions: Actions<M>, ctx: PropResolutionContext): ActionStep<M> {
+function prepare<M>(binding: ActionBinding, actions: Actions<M>, ctx: PropResolutionContext, location: ActionLocation): ActionStep<M> {
   if (Object.keys(binding).some((key) => key !== 'action' && key !== 'params')) {
-    throw new Error(`Unsupported action options for ${binding.action}`)
+    fail(new UnsupportedActionOptions({ ...location, message: `Unsupported action options for ${binding.action}` }))
   }
-  if (!Object.hasOwn(actions, binding.action)) throw new Error(`Unknown action: ${binding.action}`)
+  if (!Object.hasOwn(actions, binding.action)) fail(new UnknownAction({ ...location, message: `Unknown action: ${binding.action}` }))
   const message = actions[binding.action]!
   const params = Object.entries(binding.params ?? {})
   if (!isFactory(message)) {
-    if (params.length) throw new Error(`Action ${binding.action} requires a message factory for params`)
+    if (params.length) fail(new InvalidActionParams({ ...location, message: `Action ${binding.action} requires a message factory for params` }))
     return () => message
   }
   return (stateModel) => {
     const current = { ...ctx, stateModel }
-    const resolved = params.map(([key, value]) => [key, resolveActionParam(value, current)])
+    const resolved = resolve(location, () => params.map(([key, value]) => [key, resolveActionParam(value, current)]))
     return message(Object.fromEntries(resolved))
   }
 }
@@ -72,12 +115,13 @@ type Context<M> = {
 function repeatChildren<M>(
   repeat: NonNullable<UIElement['repeat']>,
   ctx: PropResolutionContext,
+  location: Location,
   filter: VisibilityCondition | undefined,
   children: (scope: PropResolutionContext, key: string) => View.Content<M>[],
 ) {
-  const path = resolveRepeatStatePath(repeat.statePath, ctx.repeatBasePath)
+  const path = resolve(location, () => resolveRepeatStatePath(repeat.statePath, ctx.repeatBasePath))
   if (path === undefined) return []
-  const items = getByPath(ctx.stateModel, path)
+  const items = resolve(location, () => getByPath(ctx.stateModel, path))
   if (!Array.isArray(items)) return []
   return items.flatMap((item, index) => {
     const scope = {
@@ -86,13 +130,13 @@ function repeatChildren<M>(
       repeatIndex: index,
       repeatBasePath: resolveRepeatItemStatePath(path, index),
     }
-    if (!evaluateVisibility(filter, scope)) return []
+    if (!resolve(location, () => evaluateVisibility(filter, scope))) return []
     const value = repeat.key && typeof item === 'object' ? item?.[repeat.key] : undefined
     return children(scope, String(value ?? index))
   })
 }
 
-type Components<P> = { [K in keyof P]: { props: z.ZodType<P[K]> } }
+type Components<P> = { [K in keyof P]: { props: z.ZodType<P[K]> | Schema.Decoder<P[K]> } }
 type Views<P, M, Output = View.Content<M>> = {
   [K in keyof P]: (props: P[K], context: Context<M>) => Output
 }
@@ -104,8 +148,16 @@ type Options<M> = {
 }
 type Renderer<M, Output> = {
   render<E extends UIElement>(element: E, children?: View.Content<M>[]): Output
+  renderResult<E extends UIElement>(element: E, children?: View.Content<M>[]): Result.Result<Output, RenderError>
   tree<S extends Spec>(spec: S): Output
   tree<S extends Spec>(spec: S, options: { skipUnknown: boolean }): Output | null
+  treeResult<S extends Spec>(spec: S): Result.Result<Output, RenderError>
+  treeResult<S extends Spec>(spec: S, options: { skipUnknown: boolean }): Result.Result<Output | null, RenderError>
+}
+
+export function rendererFor<M>(_message: Schema.Schema<M>) {
+  return <P extends Record<string, unknown>>(components: Components<P>, views: Views<P, M>, options?: Options<M>) =>
+    renderer<M, P>(components, views, options)
 }
 
 // With no action registry, preserve the host builders returned by the views.
@@ -132,32 +184,34 @@ export function renderer<M, P extends Record<string, unknown>>(
     return Object.hasOwn(components, type) && Object.hasOwn(views, type)
   }
 
-  function renderInScope(element: UIElement, children: View.Content<M>[], ctx: PropResolutionContext) {
+  function renderInScope(element: UIElement, children: View.Content<M>[], ctx: PropResolutionContext, id?: string) {
     const { type, props } = element
+    const location = { id, component: type }
     if (!known(type)) {
-      throw new Error(`Unknown component: ${type}`)
+      fail(new UnknownComponent({ ...location, message: `Unknown component: ${type}` }))
     }
     const schema = components[type]!.props
-    const parsed = schema.safeParse(resolveElementProps(props, ctx))
-    if (!parsed.success) {
+    const resolved = resolve(location, () => resolveElementProps(props, ctx))
+    const parsed = Schema.isSchema(schema) ? Schema.decodeUnknownResult(schema)(resolved) : fromZod(schema.safeParse(resolved))
+    if (parsed._tag === 'Failure') {
       if (loading) return View.text('')
-      throw parsed.error
+      fail(new InvalidProps({ ...location, cause: parsed.failure }))
     }
-    return views[type]!(parsed.data, {
+    return views[type]!(parsed.success, {
       loading,
       children,
       annotation: (name) => Object.hasOwn(element, name) ? Reflect.get(element, name) : undefined,
-      bindings: resolveBindings(props, ctx) ?? {},
+      bindings: resolve(location, () => resolveBindings(props, ctx)) ?? {},
       action(event) {
-        const binding = element.on?.[event]
+        const binding = element.on && Object.hasOwn(element.on, event) ? element.on[event] : undefined
         if (!binding || (Array.isArray(binding) && !binding.length)) {
-          throw new Error(`Missing action for ${event}`)
+          fail(new MissingAction({ ...location, event, message: `Missing action for ${event}` }))
         }
         const list = Array.isArray(binding) ? binding : [binding]
-        const steps = list.map((item) => prepare(item, actions, ctx))
+        const steps = list.map((item) => prepare(item, actions, ctx, { ...location, event, action: item.action }))
         if (steps.length === 1) return steps[0]!(stateModel)
-        if (!sequence) throw new Error(`Multiple actions for ${event} require a sequence handler`)
-        return sequence(steps)
+        if (!sequence) fail(new MissingSequence({ ...location, event, message: `Multiple actions for ${event} require a sequence handler` }))
+        return sequence(steps.map(step => state => unwrap(attempt(() => step(state)))))
       },
     })
   }
@@ -173,7 +227,8 @@ export function renderer<M, P extends Record<string, unknown>>(
         return () => View.text('')
       }
       if (!element || seen.has(id)) {
-        throw new Error(`Missing or repeated element: ${id}`)
+        const Failure = element ? RepeatedElement : MissingElement
+        fail(new Failure({ id, message: `Missing or repeated element: ${id}` }))
       }
       seen.add(id)
       const children = element.children?.map(visit).filter(child => child !== undefined) ?? []
@@ -181,15 +236,16 @@ export function renderer<M, P extends Record<string, unknown>>(
         return children.map((child) => child(ctx, key)).filter((node) => node !== undefined)
       }
       const { repeat, visible } = element
+      const location = { id, component: element.type }
       return (ctx, key) => {
         const { container, itemFilter } = repeat && ctx.repeatIndex === undefined
-          ? splitRepeatVisibility(visible)
+          ? resolve(location, () => splitRepeatVisibility(visible))
           : { container: visible, itemFilter: undefined }
-        if (!evaluateVisibility(container, ctx)) return undefined
+        if (!resolve(location, () => evaluateVisibility(container, ctx))) return undefined
         const content = repeat
-          ? repeatChildren(repeat, ctx, itemFilter, renderChildren)
+          ? repeatChildren(repeat, ctx, location, itemFilter, renderChildren)
           : renderChildren(ctx)
-        const result = renderInScope(element, content, ctx)
+        const result = renderInScope(element, content, ctx, id)
         if (key === undefined) return result
         const node = View.toNode(result)
         const rowKey = JSON.stringify([id, key])
@@ -201,5 +257,27 @@ export function renderer<M, P extends Record<string, unknown>>(
     const root = visit(spec.root)
     return root ? root({ stateModel }) ?? View.text('') : null
   }
-  return { render, tree }
+  return {
+    render: (element: UIElement, children?: View.Content<M>[]) => unwrap(renderResult(element, children)),
+    tree: (spec: Spec, options?: { skipUnknown: boolean }) => unwrap(treeResult(spec, options)),
+    renderResult, treeResult,
+  }
+
+  function renderResult(element: UIElement, children?: View.Content<M>[]) {
+    return attempt(() => render(element, children))
+  }
+
+  function treeResult(spec: Spec, options?: { skipUnknown: boolean }) {
+    return attempt(() => tree(spec, options))
+  }
+}
+
+function fromZod<A>(parsed: z.ZodSafeParseResult<A>) {
+  return parsed.success ? Result.succeed(parsed.data) : Result.fail(parsed.error)
+}
+
+function unwrap<A>(result: Result.Result<A, RenderError>): A {
+  if (Result.isSuccess(result)) return result.success
+  const error = result.failure
+  throw error instanceof InvalidProps ? error.cause : error
 }

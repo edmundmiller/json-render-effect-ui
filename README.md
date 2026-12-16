@@ -41,7 +41,7 @@ const ui = renderer(notes.data.components, {
 return h.section.children(validated.cards.map(card => ui.render(card)))
 ```
 
-Keep `type` and `props` from `catalog.validate`. For a tree, call `ui.tree(spec)` instead. Pass `{ stateModel, actions }` as the third argument to `renderer`. Type `actions` as `Record<string, typeof Message.Type>` so it covers the host's full message union. Each registry entry receives its Zod-parsed props and `{ children, bindings, action }`. Use `bindings` to map recognized paths to edits, and `action('press')` to select a registered message, as in [the demo](demo/renderer-demo.ts). The app's `update` handles writes and commands.
+Keep `type` and `props` from `catalog.validate`. For a tree, call `ui.tree(spec)` instead. Pass `{ stateModel, actions }` as the third argument to `renderer`. Type `actions` as `Record<string, typeof Message.Type>` so it covers the host's full message union. Each registry entry receives its decoded props and `{ children, bindings, action }`. Use `bindings` to map recognized paths to edits, and `action('press')` to select a registered message, as in [the demo](demo/renderer-demo.ts). The app's `update` handles writes and commands.
 
 For parameterized actions, type the registry as `Actions<typeof Message.Type>`. For example, `{ action: 'rename', params: { team: { $state: '/team' } } }` can map to `rename: ({ team }) => Message.EditedTeam({ team: z.string().parse(team) })`. Factories receive an empty object when params are absent. Keep them pure: `action('press')` resolves params against the view's model and constructs a message; Effect UI dispatches it on click. Static messages reject nonempty params.
 
@@ -50,6 +50,10 @@ For `on.press: [{ action: 'save' }, { action: 'close' }]`, pass `sequence: steps
 Read-only catalogs need no message type arguments. The renderer preserves the views returned by your host's `Html.H<M>` even without an action registry.
 
 Use trusted, validated specs. A single-item array works like a single action. Empty arrays, unknown actions and unsupported options such as `confirm` fail before dispatch. Slots and spec-provided initial state are outside this prototype.
+
+## Decode input and handle rendering errors
+
+`rendererFor(Message)` infers the whole host message union, even when a view sends only one variant. Mix Zod and synchronous Effect Schema decoders in the same component registry. The renderer resolves expressions before decoding props and action params.
 
 ## Display saved trees
 
