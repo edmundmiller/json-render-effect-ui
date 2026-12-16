@@ -8,6 +8,7 @@ import {
   resolveRepeatItemStatePath,
   resolveRepeatStatePath,
   splitRepeatVisibility,
+  VisibilityConditionStrictSchema,
   type ActionBinding,
   type PropResolutionContext,
   type Spec,
@@ -17,6 +18,36 @@ import {
 import { Data, Result, Schema } from 'effect'
 import { View } from 'effect/ui'
 import type { z } from 'zod'
+
+const fields = Schema.Record(Schema.String, Schema.Unknown)
+// Keep unsupported action options so prepare can reject them instead of silently dropping them.
+const binding = Schema.StructWithRest(Schema.Struct({
+  action: Schema.String,
+  params: Schema.optionalKey(fields),
+}), [fields])
+const events = Schema.Record(Schema.String, Schema.Union([binding, Schema.mutable(Schema.Array(binding))]))
+const ids = Schema.mutable(Schema.Array(Schema.String))
+const elementSchema = Schema.StructWithRest(Schema.Struct({
+  type: Schema.String,
+  props: fields,
+  children: Schema.optionalKey(ids),
+  slots: Schema.optionalKey(Schema.Record(Schema.String, ids)),
+  visible: Schema.optionalKey(Schema.declare((value): value is VisibilityCondition =>
+    VisibilityConditionStrictSchema.safeParse(value).success)),
+  on: Schema.optionalKey(events),
+  watch: Schema.optionalKey(events),
+  repeat: Schema.optionalKey(Schema.Struct({
+    statePath: Schema.Union([Schema.String, Schema.Struct({ $item: Schema.String })]),
+    key: Schema.optionalKey(Schema.String),
+  })),
+}), [fields])
+
+/** Decode the tree shape without resolving expressions or stripping element annotations. */
+export const SpecSchema = Schema.Struct({
+  root: Schema.String,
+  elements: Schema.Record(Schema.String, elementSchema),
+  state: Schema.optionalKey(fields),
+}) satisfies Schema.Decoder<Spec>
 
 /** Yield detached model snapshots from a json-render SpecStream, including the final unterminated line. */
 export async function* streamSpec(

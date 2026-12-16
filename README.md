@@ -55,6 +55,8 @@ Use trusted, validated specs. A single-item array works like a single action. Em
 
 `rendererFor(Message)` infers the whole host message union, even when a view sends only one variant. Mix Zod and synchronous Effect Schema decoders in the same component registry. The renderer resolves expressions before decoding props and action params.
 
+`SpecSchema` checks the shape of a complete spec and rejects conflicting visibility conditions. It preserves annotations and unresolved expressions. The renderer checks references and catalog membership. `treeResult` and `renderResult` return a `Result` with a tagged `RenderError` for renderer failures. `InvalidExpression` identifies a failure while resolving expressions, while `InvalidProps` means the resolved values failed decoding. Both include the component, tree ID and original cause. With `skipUnknown`, an unsupported root is a successful `null`. The original `tree` and `render` still throw.
+
 ## Display saved trees
 
 `ui.tree(spec)` rejects missing references and unknown components by default. For saved specs from a different catalog version, `ui.tree(spec, { skipUnknown: true })` skips those subtrees and keeps supported siblings in order. A missing or unsupported root returns `null`. The renderer still rejects cycles, repeated IDs and invalid props in the retained tree.

@@ -1,7 +1,39 @@
-import { type Spec, type UIElement } from '@json-render/core';
+import { type Spec, type UIElement, type VisibilityCondition } from '@json-render/core';
 import { Result, Schema } from 'effect';
 import { View } from 'effect/ui';
 import type { z } from 'zod';
+/** Decode the tree shape without resolving expressions or stripping element annotations. */
+export declare const SpecSchema: Schema.Struct<{
+    readonly root: Schema.String;
+    readonly elements: Schema.$Record<Schema.String, Schema.StructWithRest<Schema.Struct<{
+        readonly type: Schema.String;
+        readonly props: Schema.$Record<Schema.String, Schema.Unknown>;
+        readonly children: Schema.optionalKey<Schema.mutable<Schema.$Array<Schema.String>>>;
+        readonly slots: Schema.optionalKey<Schema.$Record<Schema.String, Schema.mutable<Schema.$Array<Schema.String>>>>;
+        readonly visible: Schema.optionalKey<Schema.declare<VisibilityCondition, VisibilityCondition>>;
+        readonly on: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.StructWithRest<Schema.Struct<{
+            readonly action: Schema.String;
+            readonly params: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>;
+        }>, readonly [Schema.$Record<Schema.String, Schema.Unknown>]>, Schema.mutable<Schema.$Array<Schema.StructWithRest<Schema.Struct<{
+            readonly action: Schema.String;
+            readonly params: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>;
+        }>, readonly [Schema.$Record<Schema.String, Schema.Unknown>]>>>]>>>;
+        readonly watch: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Union<readonly [Schema.StructWithRest<Schema.Struct<{
+            readonly action: Schema.String;
+            readonly params: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>;
+        }>, readonly [Schema.$Record<Schema.String, Schema.Unknown>]>, Schema.mutable<Schema.$Array<Schema.StructWithRest<Schema.Struct<{
+            readonly action: Schema.String;
+            readonly params: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>;
+        }>, readonly [Schema.$Record<Schema.String, Schema.Unknown>]>>>]>>>;
+        readonly repeat: Schema.optionalKey<Schema.Struct<{
+            readonly statePath: Schema.Union<readonly [Schema.String, Schema.Struct<{
+                readonly $item: Schema.String;
+            }>]>;
+            readonly key: Schema.optionalKey<Schema.String>;
+        }>>;
+    }>, readonly [Schema.$Record<Schema.String, Schema.Unknown>]>>;
+    readonly state: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>;
+}>;
 /** Yield detached model snapshots from a json-render SpecStream, including the final unterminated line. */
 export declare function streamSpec(chunks: AsyncIterable<string | Uint8Array>, initial?: Spec): AsyncGenerator<{
     spec: Spec;

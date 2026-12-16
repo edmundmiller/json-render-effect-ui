@@ -3,7 +3,7 @@ import { Result, Schema } from 'effect'
 import { UiSchema, View } from 'effect/ui'
 import { expect, expectTypeOf, test } from 'vitest'
 import { z } from 'zod'
-import { InvalidProps, renderer, rendererFor, UnknownComponent } from '../src/index'
+import { InvalidProps, renderer, rendererFor, SpecSchema, UnknownComponent } from '../src/index'
 
 const Message = UiSchema.TaggedEnum({ Select: { index: Schema.Int }, Reset: {} })
 const ui = rendererFor(Message)(
@@ -23,7 +23,7 @@ const ui = rendererFor(Message)(
   {
     stateModel: { count: '4', index: 7 },
     actions: {
-      select: () => Message.Select({ index: 7 }),
+      select: ({ index }) => Message.Select({ index: Schema.decodeUnknownSync(Schema.Int)(index) }),
       reset: Message.Reset(),
     },
   },
@@ -33,6 +33,19 @@ const button = {
   type: 'Button', title: 'Choices', props: { count: { $state: '/count' } },
   on: { press: { action: 'select', params: { index: { $state: '/index' } } } },
 }
+const decode = Schema.decodeUnknownSync(SpecSchema)
+
+test('decoding preserves annotations and bindings until render, including unsupported action options', () => {
+  const spec = decode({ root: 'b', elements: { b: button } })
+  const view = Result.getOrThrow(ui.treeResult(spec))
+  expect(View.textOf(View.toNode(view))).toBe('Choices: 5/7')
+  const press = { ...button.on.press, preventDefault: true }
+  const unsupported = decode({ root: 'b', elements: { b: { ...button, on: { press } } } })
+  expect(ui.treeResult(unsupported)).toMatchObject({ failure: { _tag: 'UnsupportedActionOptions', action: 'select' } })
+  for (const invalid of [{ children: [1] }, { on: { press: {} } }, { visible: { $or: 'bad' } }, { repeat: {} }]) {
+    expect(() => decode({ root: 'b', elements: { b: { ...button, ...invalid } } })).toThrow()
+  }
+})
 
 test('results identify the failing element, event and decoder without catching host exceptions', () => {
   const press = { action: 'select', params: { index: 1.5 } }
@@ -48,6 +61,23 @@ test('results identify the failing element, event and decoder without catching h
   expect(ui.treeResult({ root: 'x', elements: { x: { ...button, children: ['x'] } } })).toMatchObject({ failure: { _tag: 'RepeatedElement' } })
   const broken = renderer({ A: { props: Schema.Struct({}) } }, { A: () => { throw new Error('host defect') } })
   expect(() => broken.renderResult({ type: 'A', props: {} })).toThrow('host defect')
+})
+
+test('ambiguous visibility fails decoding and bad expressions stay in Result', () => {
+  const visible = { $state: '/a', $or: 'bad' }
+  const spec = { root: 'b', elements: { b: { ...button, visible } } }
+  expect(Result.isFailure(Schema.decodeUnknownResult(SpecSchema)(spec))).toBe(true)
+  expect(ui.treeResult(spec)).toMatchObject({ failure: { _tag: 'InvalidExpression', id: 'b' } })
+})
+
+test.each(['props', 'params'])('malformed conditions in %s do not escape the fallback', field => {
+  const invalid = { $cond: { $or: 'bad' }, $then: 'yes', $else: 'no' }
+  const b = field === 'props' ? { ...button, props: { count: invalid } }
+    : { ...button, on: { press: { action: 'select', params: { index: invalid } } } }
+  const spec = decode({ root: 'b', elements: { b } })
+  expect(ui.treeResult(spec)).toMatchObject({ failure: {
+    _tag: 'InvalidExpression', component: 'Button', id: 'b', cause: expect.any(TypeError),
+  } })
 })
 
 test('nested throwing renderers and host factories retain their own exceptions', () => {
