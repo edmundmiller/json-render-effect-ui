@@ -17,7 +17,8 @@
   "files": ["dist/*.js", "dist/*.d.ts"],
   "scripts": {
     "dev": "vite",
-    "check": "tsc --noEmit && npm run size",
+    "check": "npm run typecheck && npm test && npm run size",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "size": "npm run build && node scripts/size.mjs",
     "test": "vitest run",
     "build": "tsc -p tsconfig.build.json",
@@ -29,6 +30,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.78.0",
     "esbuild": "0.28.2",
     "pako": "2.1.0",
     "typescript": "6.0.3",

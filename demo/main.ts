@@ -62,5 +62,5 @@ Effect.gen(function* () {
   }
   document.getElementById('replay')!.onclick = () => play(selected)
   void play(board, reduced.matches)
-  yield* Effect.never
+  return yield* Effect.never
 }).pipe(Effect.scoped, Effect.runFork)
