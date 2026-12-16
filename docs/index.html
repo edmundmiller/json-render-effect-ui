@@ -182,7 +182,9 @@ export const messages = (chunks: AsyncIterable&lt;string | Uint8Array&gt;) =&gt;
 
 Repeat the button over /teams keyed by id. Read the label with $item in props. In action params $item produces a path, so pass $index and look up the team in the same array used for stateModel. Map press through action(schema, makeMessage) to a Score message. Only the host update changes scores. If input streams, map specStream frames and failures to host messages and pass loading to the renderer.
 
-Typecheck and show that clicking the second team changes only its score, including after reorder. Test an invalid label and an empty list.</pre>
+Read repos/effect/LLMS.md and local examples. If absent, have project setup shallow-clone Effect at the app's locked version into repos/effect and gitignore that directory. Treat the clone as read-only. Import from effect, never from the clone.
+
+Run the tsgo Effect language service (@effect/tsgo) in the app's checks with effect-tsgo tsc --noEmit and the @effect/language-service plugin in tsconfig. Show that clicking the second team changes only its score, including after reorder. Test an invalid label and an empty list.</pre>
           </section>
           <footer><a href="%BASE_URL%">← Live demo</a><a href="#intro">Back to top ↑</a></footer>
         </article>

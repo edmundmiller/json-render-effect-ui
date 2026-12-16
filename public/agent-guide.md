@@ -2,6 +2,24 @@
 
 Use this renderer inside an Effect UI view. The host owns state, subscriptions, commands and writes. Give the renderer only the model fields the spec needs. These examples target `json-render-effect-ui@0.2.0`. If npm only offers 0.1.0, install the release commit with `npm install github:edmundmiller/json-render-effect-ui#c22260902c3173d961ec1e604c3728ef4d09e096`.
 
+## Give the agent local Effect examples and diagnostics
+
+Give agents [local Effect source and tests](https://effect.website/blog/the-one-weird-git-trick-that-makes-coding-agents-more-effect-ive/). The article uses a squashed Git subtree. To keep upstream files out of your app's history, add `/repos/effect/` to `.gitignore` and have project setup shallow-clone the locked release. For example, for Effect 4.2.0:
+
+```sh
+git clone --depth 1 --branch effect@4.2.0 https://github.com/Effect-TS/effect.git repos/effect
+```
+
+Point `AGENTS.md` to `repos/effect/LLMS.md`, source and tests as read-only examples. Import from `effect`, never from `repos/`. Exclude `repos/` from app checks, editor search and auto-imports.
+
+Install the [tsgo Effect language service](https://github.com/Effect-TS/tsgo) with `npm install -D @effect/tsgo`. Add this entry to `compilerOptions.plugins` in `tsconfig.json`:
+
+```json
+{ "name": "@effect/language-service", "diagnostics": true, "allowedUnstableApis": ["effect/ui"] }
+```
+
+Run `effect-tsgo tsc --noEmit` in the app's check script alongside lint and tests. A plain `tsc` won't run these diagnostics. For an editor with a custom LSP command, use `npx effect-tsgo tsc --lsp --stdio`.
+
 ## Choose the input shape
 
 - For ordered cards, keep `type` and `props` after validation and map each card through `ui.renderResult(card)`. Preserve order and handle failures per card.
