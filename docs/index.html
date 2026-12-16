@@ -5,22 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Documentation · json-render-effect-ui</title>
     <meta name="description" content="Render a JSON scoreboard with Effect UI, wire typed actions and stream patches. Includes a prompt and guide for coding agents." />
-    <link rel="stylesheet" href="/demo/styles.css" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main>
-      <nav>
-        <strong>json-render-effect-ui</strong>
+      <nav aria-label="Site">
+        <strong><span aria-hidden="true">{ }</span> json-render-effect-ui</strong>
+        <a href="#intro" aria-current="page">Docs</a>
         <a href="%BASE_URL%">Live demo</a>
+        <a href="%BASE_URL%agent-guide.md">Agent guide</a>
         <a href="https://github.com/edmundmiller/json-render-effect-ui">GitHub ↗</a>
       </nav>
-      <h1>From JSON to Effect UI</h1>
-      <p class="subtle">Build the scoreboard from the <a href="%BASE_URL%">demo</a>. JSON chooses the buttons. Your app decides what a click does.</p>
       <div class="panes">
         <aside>
-          <header>Documentation</header>
-          <a href="#start">Get started</a>
+          <header>Getting started</header>
+          <a href="#intro" aria-current="location">Introduction</a>
+          <a href="#start">Installation</a>
+          <header>Renderer</header>
           <a href="#catalog">Catalog and views</a>
           <a href="#actions">Actions and repeats</a>
           <a href="#errors">Typed errors</a>
@@ -30,12 +31,18 @@
           <a href="#prompt">Copy a prompt</a>
           <a href="%BASE_URL%agent-guide.md">Agent guide ↗</a>
         </aside>
-        <article class="card">
+        <article>
+          <section id="intro">
+            <h1>Introduction</h1>
+            <p><strong>json-render-effect-ui</strong> turns a JSON spec into typed Effect UI views. Your app owns the model, handles messages and runs commands.</p>
+            <p>Build a scoreboard like the one in the <a href="%BASE_URL%">live demo</a>. A spec describes which teams to show. Clicking a team sends a message to your app’s <code>update</code> function.</p>
+          </section>
           <section id="start">
-            <h2>Get started</h2>
+            <h2>Installation</h2>
             <p>These examples use <strong>json-render-effect-ui 0.2.0</strong> with Effect 4.2 or later, @json-render/core 0.23.1 and Zod ^4.3.6. Version 0.1.0 lacks <code>rendererFor</code> and the typed error APIs.</p>
             <p>If npm still lists 0.1.0 as latest, install the 0.2.0 release commit:</p>
-            <pre>npm install github:edmundmiller/json-render-effect-ui#c22260902c3173d961ec1e604c3728ef4d09e096</pre>
+            <header>Terminal <button data-copy="install">Copy command</button></header>
+            <pre id="install">npm install github:edmundmiller/json-render-effect-ui#c22260902c3173d961ec1e604c3728ef4d09e096</pre>
             <p>Once npm lists 0.2.0, use <code>npm install json-render-effect-ui@0.2.0</code>.</p>
             <p>Prefer to hand this to a coding agent? <a href="#prompt">Copy the scoreboard prompt</a> or give it the <a href="%BASE_URL%agent-guide.md">Markdown guide</a>.</p>
           </section>
@@ -51,11 +58,11 @@ import { action, rendererFor, SpecSchema } from 'json-render-effect-ui'
 const Message = UiSchema.TaggedEnum({
   Score: { index: Schema.Int }, Reset: {},
 })
-const components = {
+<span id="components">const components = {</span>
   List: { props: Schema.Struct({}) },
   Button: { props: Schema.Struct({ label: Schema.String }) },
 }
-const input = {
+<span id="spec">const input = {</span>
   root: 'list',
   elements: {
     list: {
@@ -74,7 +81,7 @@ const teams = [
   { id: 'b', name: 'Cranberry', points: 3 },
 ]
 
-export const Board = Html.component({
+<span id="model">export const Board = Html.component({</span>
   name: 'Board', message: Message,
   model: Schema.Struct({ teams: Schema.Array(Schema.Struct({
     id: Schema.String, name: Schema.String, points: Schema.Int,
@@ -88,7 +95,7 @@ export const Board = Html.component({
         ? { ...team, points: team.points + 1 } : team),
     }),
   },
-  view(h, model) {
+  <span id="view">view(h, model) {</span>
     const ui = rendererFor(Message)(components, {
       List: (_, { children }) =&gt; h.section.children(children),
       Button: ({ label }, { action }) =&gt;
@@ -127,7 +134,7 @@ params: { index: { $index: true } }   // 1</pre>
           <section id="errors">
             <h2>Typed errors</h2>
             <p>Decode a complete input with <code>SpecSchema</code> to check structure. A valid shape can still reference a missing child. Use <code>treeResult</code> for a root and its descendants, or <code>renderResult</code> for one element, such as a card in an ordered array.</p>
-            <pre>const card = ui.renderResult({ type: 'Button', props: { label: 42 } })
+            <pre id="card">const card = ui.renderResult({ type: 'Button', props: { label: 42 } })
 if (Result.isFailure(card)) {
   console.log(card.failure._tag) // InvalidProps
 }</pre>
@@ -139,7 +146,7 @@ if (Result.isFailure(card)) {
             <pre>{"op":"add","path":"/root","value":"list"}
 {"op":"add","path":"/elements/list","value":{"type":"List","props":{}}}</pre>
             <p>Add Received and Failed to your host messages. This adapter maps the lazy stream to those messages:</p>
-            <pre>import type { Spec } from '@json-render/core'
+            <pre id="adapter">import type { Spec } from '@json-render/core'
 import { Schema, Stream } from 'effect'
 import { UiSchema } from 'effect/ui'
 import { specStream } from 'json-render-effect-ui'
@@ -177,9 +184,19 @@ Repeat the button over /teams keyed by id. Read the label with $item in props. I
 
 Typecheck and show that clicking the second team changes only its score, including after reorder. Test an invalid label and an empty list.</pre>
           </section>
+          <footer><a href="%BASE_URL%">← Live demo</a><a href="#intro">Back to top ↑</a></footer>
         </article>
+        <aside class="outline">
+          <header>Examples on this page</header>
+          <a href="#example">Scoreboard</a>
+          <a href="#components">Component schemas</a>
+          <a href="#spec">JSON spec</a>
+          <a href="#model">Model and update</a>
+          <a href="#view">View and actions</a>
+          <a href="#card">Invalid card</a>
+          <a href="#adapter">Stream adapter</a>
+        </aside>
       </div>
-      <footer><a href="%BASE_URL%">← Live demo</a><a href="#start">Back to start ↑</a></footer>
     </main>
     <script type="module" src="./copy.js"></script>
   </body>

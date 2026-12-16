@@ -1,3 +1,18 @@
+const sections = [...document.querySelectorAll('article section')]
+const links = document.querySelectorAll('aside a[href^="#"]')
+
+function highlightSection() {
+  const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+  const current = atEnd ? sections.at(-1) : sections.findLast(section => section.getBoundingClientRect().top <= 140)
+  for (const link of links) {
+    if (link.hash === `#${current?.id ?? 'intro'}`) link.setAttribute('aria-current', 'location')
+    else link.removeAttribute('aria-current')
+  }
+}
+
+highlightSection()
+window.addEventListener('scroll', highlightSection)
+
 for (const button of document.querySelectorAll('[data-copy]')) {
   const label = button.textContent
   button.setAttribute('aria-live', 'polite')

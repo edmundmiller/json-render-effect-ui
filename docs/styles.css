@@ -1,16 +1,95 @@
-.panes { grid-template-columns: 200px minmax(0, 1fr); }
-aside { position: sticky; top: 12px; align-self: start; }
-aside a { display: block; padding: 8px 4px; }
-section { scroll-margin-top: 24px; }
-section + section { margin-top: 24px; padding-top: 24px; border-top: 1px solid #c7deda; }
-article p, article pre { margin-top: 12px; }
-article header { flex-wrap: wrap; padding-bottom: 0; }
-pre { height: auto; }
-code { overflow-wrap: anywhere; }
-footer { justify-content: space-between; }
-@media (max-width: 760px), (max-height: 480px) {
-  .panes { grid-template-columns: minmax(0, 1fr); }
-  aside { position: static; margin-bottom: 16px; }
-  aside header { padding: 4px 0; }
-  aside a { display: inline-block; margin-right: 8px; padding: 6px 0; font-size: 14px; }
+* { box-sizing: border-box; }
+:root {
+  color-scheme: dark;
+  --line: #29292d;
+  --muted: #acacb5;
+  --bar: 68px;
+  scroll-padding-top: calc(var(--bar) + 32px);
+}
+body {
+  margin: 0;
+  font: 16px/1.75 system-ui, sans-serif;
+  color: #d5d5da;
+  background: #0a0a0b;
+}
+a { color: inherit; text-underline-offset: 4px; }
+a:hover, strong, h1, h2, [aria-current] { color: white; }
+nav, footer, article header { display: flex; align-items: center; gap: 12px; }
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--bar);
+  padding: 0 24px;
+  gap: 28px;
+  background: #0a0a0b;
+  border-bottom: 1px solid var(--line);
+}
+nav strong { font-size: 20px; letter-spacing: -0.8px; }
+nav span { font: bold 22px monospace; letter-spacing: -3px; margin-right: 6px; }
+nav a:last-child { margin-left: auto; }
+nav a, aside a { font-size: 14px; text-decoration: none; color: var(--muted); }
+.panes {
+  display: grid;
+  max-width: 1440px;
+  margin: auto;
+  grid-template-columns: 240px minmax(0, 1fr) 240px;
+}
+aside {
+  position: sticky;
+  top: var(--bar);
+  height: calc(100dvh - var(--bar));
+  overflow: auto;
+  padding: 32px 12px;
+  border-right: 1px solid var(--line);
+}
+aside header { font-size: 14px; font-weight: 550; padding: 0 12px 8px; }
+aside a { display: block; padding: 6px 12px; border-radius: 6px; }
+aside a + header { margin-top: 26px; }
+aside a:hover, button:hover { background: #1b1b1e; }
+aside a[aria-current] { background: #262629; color: white; }
+.outline { border: 0; border-left: 1px solid var(--line); }
+.outline header { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.outline a { font-size: 13px; }
+.outline a:nth-of-type(n+2):nth-of-type(-n+5) { margin-left: 14px; }
+article { padding: 56px clamp(32px, 4vw, 64px); overflow-wrap: anywhere; }
+h1, h2 { letter-spacing: -0.045em; line-height: 1.2; margin: 0; font-weight: 600; }
+h1 { font-size: 46px; margin-bottom: 36px; }
+h2 { font-size: 30px; margin: 56px 0 20px; }
+code, pre { font: 0.875rem/1.65 ui-monospace, monospace; color: #eeeef0; }
+code { padding: 2px 5px; background: #232326; border-radius: 4px; }
+pre, article header { background: #111113; border: 1px solid var(--line); border-radius: 9px; }
+pre { padding: 20px; white-space: pre-wrap; }
+article header, footer { justify-content: space-between; font-size: 14px; color: var(--muted); }
+article header { padding: 9px 16px; border-radius: 9px 9px 0 0; }
+header + pre { margin-top: 0; border-radius: 0 0 9px 9px; border-top: 0; }
+button {
+  background: #0a0a0b;
+  color: white;
+  border: 1px solid #39393d;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+}
+footer { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 24px; }
+@media (max-width: 1100px) {
+  .panes { grid-template-columns: 216px minmax(0, 1fr); }
+  .outline { display: none; }
+}
+@media (max-width: 760px) {
+  :root { --bar: 88px; }
+  nav { flex-wrap: wrap; gap: 0 16px; padding: 6px 16px; }
+  nav strong { width: 100%; }
+  nav a { font-size: 13px; }
+  .panes { display: block; }
+  aside { position: static; height: auto; padding: 12px; border: 0; border-bottom: 1px solid var(--line); }
+  aside header { display: none; }
+  aside a { display: inline-block; padding: 5px 6px; font-size: 13px; }
+  article { padding: 32px 18px; }
+  h1 { font-size: 36px; margin-bottom: 24px; }
+  h2 { font-size: 26px; margin-top: 40px; }
+  pre { font-size: 13px; padding: 14px; }
+  article header { flex-wrap: wrap; padding: 10px; }
 }
