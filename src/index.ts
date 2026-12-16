@@ -15,7 +15,7 @@ import {
   type UIElement,
   type VisibilityCondition,
 } from '@json-render/core'
-import { Data, Result, Schema } from 'effect'
+import { Data, Result, Schema, Stream } from 'effect'
 import { View } from 'effect/ui'
 import type { z } from 'zod'
 
@@ -48,6 +48,33 @@ export const SpecSchema = Schema.Struct({
   elements: Schema.Record(Schema.String, elementSchema),
   state: Schema.optionalKey(fields),
 }) satisfies Schema.Decoder<Spec>
+
+export type SpecFrame = { spec: Spec; loading: boolean }
+export class SpecStreamError extends Data.TaggedError('SpecStreamError')<{ cause: unknown }> {}
+
+export function specStream(
+  chunks: AsyncIterable<string | Uint8Array>,
+  initial?: Spec,
+  onCleanupError: (error: SpecStreamError) => void = console.error,
+): Stream.Stream<SpecFrame, SpecStreamError> {
+  return Stream.fromAsyncIterable({
+    [Symbol.asyncIterator]() {
+      const frames = streamSpec(chunks, initial)
+      return {
+        next: () => frames.next(),
+        // Effect closes the iterator in a finalizer, after the downstream error channel has closed.
+        async return() {
+          try {
+            return await frames.return()
+          } catch (cause) {
+            onCleanupError(new SpecStreamError({ cause }))
+            return { done: true, value: undefined } as const
+          }
+        },
+      }
+    },
+  }, cause => new SpecStreamError({ cause }))
+}
 
 /** Yield detached model snapshots from a json-render SpecStream, including the final unterminated line. */
 export async function* streamSpec(

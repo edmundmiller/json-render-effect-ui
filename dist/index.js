@@ -1,5 +1,5 @@
 import { createSpecStreamCompiler, evaluateVisibility, getByPath, resolveActionParam, resolveBindings, resolveElementProps, resolveRepeatItemStatePath, resolveRepeatStatePath, splitRepeatVisibility, VisibilityConditionStrictSchema, } from '@json-render/core';
-import { Data, Result, Schema } from 'effect';
+import { Data, Result, Schema, Stream } from 'effect';
 import { View } from 'effect/ui';
 const fields = Schema.Record(Schema.String, Schema.Unknown);
 // Keep unsupported action options so prepare can reject them instead of silently dropping them.
@@ -28,6 +28,28 @@ export const SpecSchema = Schema.Struct({
     elements: Schema.Record(Schema.String, elementSchema),
     state: Schema.optionalKey(fields),
 });
+export class SpecStreamError extends Data.TaggedError('SpecStreamError') {
+}
+export function specStream(chunks, initial, onCleanupError = console.error) {
+    return Stream.fromAsyncIterable({
+        [Symbol.asyncIterator]() {
+            const frames = streamSpec(chunks, initial);
+            return {
+                next: () => frames.next(),
+                // Effect closes the iterator in a finalizer, after the downstream error channel has closed.
+                async return() {
+                    try {
+                        return await frames.return();
+                    }
+                    catch (cause) {
+                        onCleanupError(new SpecStreamError({ cause }));
+                        return { done: true, value: undefined };
+                    }
+                },
+            };
+        },
+    }, cause => new SpecStreamError({ cause }));
+}
 /** Yield detached model snapshots from a json-render SpecStream, including the final unterminated line. */
 export async function* streamSpec(chunks, initial = { root: '', elements: {} }) {
     const compiler = createSpecStreamCompiler(structuredClone(initial));

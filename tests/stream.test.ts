@@ -1,8 +1,9 @@
 import type { Spec } from '@json-render/core'
+import { Effect, Stream } from 'effect'
 import { View } from 'effect/ui'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { renderer, streamSpec } from '../src/index'
+import { renderer, specStream, streamSpec } from '../src/index'
 
 function text(spec: Spec, loading: boolean) {
   const ui = renderer(
@@ -66,4 +67,43 @@ test('loading does not hide cycles or convert stream failures into completion', 
   await stream.next()
   await stream.next()
   await expect(stream.next()).rejects.toThrow('Disconnected')
+})
+
+test('Effect streams start fresh on each run, release early and preserve the source error', async () => {
+  let closed = 0
+  const cause = new Error('Disconnected')
+  const source = {
+    async *[Symbol.asyncIterator]() {
+      try {
+        yield '{"op":"add","path":"/root","value":"r"}\n'
+        throw cause
+      } finally {
+        closed++
+      }
+    },
+  }
+  const stream = specStream(source)
+  const frames = await stream.pipe(Stream.take(2), Stream.runCollect, Effect.runPromise)
+  expect(frames.map(frame => frame.spec.root)).toEqual(['', 'r'])
+  expect(closed).toBe(1)
+  const result = await stream.pipe(Stream.runDrain, Effect.result, Effect.runPromise)
+  expect(result).toMatchObject({ failure: { _tag: 'SpecStreamError', cause } })
+  expect(closed).toBe(2)
+})
+
+test('early termination reports cleanup errors once without turning cancellation into a defect', async () => {
+  const cause = new Error('close failed')
+  async function* chunks() {
+    try {
+      yield '{"op":"add","path":"/root","value":"r"}\n'
+    } finally {
+      throw cause
+    }
+  }
+  const errors: unknown[] = []
+  const frames = await specStream(chunks(), undefined, error => errors.push(error)).pipe(
+    Stream.take(2), Stream.runCollect, Effect.runPromise,
+  )
+  expect(frames.map(frame => frame.loading)).toEqual([true, true])
+  expect(errors).toMatchObject([{ _tag: 'SpecStreamError', cause }])
 })

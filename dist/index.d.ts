@@ -1,5 +1,5 @@
 import { type Spec, type UIElement, type VisibilityCondition } from '@json-render/core';
-import { Result, Schema } from 'effect';
+import { Result, Schema, Stream } from 'effect';
 import { View } from 'effect/ui';
 import type { z } from 'zod';
 /** Decode the tree shape without resolving expressions or stripping element annotations. */
@@ -34,6 +34,18 @@ export declare const SpecSchema: Schema.Struct<{
     }>, readonly [Schema.$Record<Schema.String, Schema.Unknown>]>>;
     readonly state: Schema.optionalKey<Schema.$Record<Schema.String, Schema.Unknown>>;
 }>;
+export type SpecFrame = {
+    spec: Spec;
+    loading: boolean;
+};
+declare const SpecStreamError_base: new <A extends Record<string, any> = {}>(args: import("effect/Types").VoidIfEmpty<{ readonly [P in keyof A as P extends "_tag" ? never : P]: A[P]; }>) => import("effect/Cause").YieldableError & {
+    readonly _tag: "SpecStreamError";
+} & Readonly<A>;
+export declare class SpecStreamError extends SpecStreamError_base<{
+    cause: unknown;
+}> {
+}
+export declare function specStream(chunks: AsyncIterable<string | Uint8Array>, initial?: Spec, onCleanupError?: (error: SpecStreamError) => void): Stream.Stream<SpecFrame, SpecStreamError>;
 /** Yield detached model snapshots from a json-render SpecStream, including the final unterminated line. */
 export declare function streamSpec(chunks: AsyncIterable<string | Uint8Array>, initial?: Spec): AsyncGenerator<{
     spec: Spec;

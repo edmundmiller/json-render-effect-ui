@@ -95,6 +95,20 @@ Moment: (props, { children, annotation }) =>
 
 ## Stream a tree
 
+For Effect UI commands or subscriptions, `specStream(chunks, initial)` returns a lazy `Stream.Stream<SpecFrame, SpecStreamError>`. Map frames and read failures to host messages. The error's `cause` holds the original failure.
+
+```ts
+import { Stream } from 'effect'
+import { specStream } from 'json-render-effect-ui'
+
+const messages = specStream(chunks).pipe(
+  Stream.map(frame => Message.Received({ frame })),
+  Stream.catch(error => Stream.succeed(Message.Failed({ reason: String(error.cause) }))),
+)
+```
+
+If you cancel or stop early with `Stream.take`, the stream has already stopped accepting messages when the source closes. Pass `specStream(chunks, initial, onCleanupError)` to receive a `SpecStreamError` if closing fails. The default handler logs the error to the console. Cleanup does not emit a final frame or turn cancellation into a failed run.
+
 Feed `streamSpec` an async iterable of UTF-8 bytes or text containing json-render SpecStream patches (one JSON operation per line). Pass a previous spec as the second argument to edit it. The app owns the request, cancellation and error handling. Send each snapshot to your update loop:
 
 ```ts
