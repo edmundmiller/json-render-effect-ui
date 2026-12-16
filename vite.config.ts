@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite'
 
-export default defineConfig({
-  publicDir: 'dist/site',
+export default defineConfig(({ command }) => ({
+  build: { outDir: 'dist/demo' },
+  publicDir: command === 'build' ? 'dist/pages' : 'dist/site',
   plugins: [{
     name: 'docs-index',
     configureServer(server) {
@@ -12,4 +13,4 @@ export default defineConfig({
       })
     },
   }],
-})
+}))

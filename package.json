@@ -25,7 +25,7 @@
     "test": "vitest run --dir tests",
     "build": "tsc -p tsconfig.build.json",
     "docs": "astro build --root docs",
-    "demo": "npm run docs -- --base /json-render-effect-ui/ && vite build --base /json-render-effect-ui/ --outDir dist/demo"
+    "demo": "npm run docs -- --base /json-render-effect-ui/ --outDir ../dist/pages && vite build --base /json-render-effect-ui/"
   },
   "peerDependencies": {
     "@json-render/core": "0.23.1",
