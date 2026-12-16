@@ -21,7 +21,7 @@
     "lint": "eslint src demo tests",
     "typecheck": "effect-tsgo tsc --noEmit",
     "size": "npm run build && node scripts/size.mjs",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
     "build": "tsc -p tsconfig.build.json",
     "demo": "vite build --outDir dist/demo"
   },

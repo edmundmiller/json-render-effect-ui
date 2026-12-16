@@ -5,3 +5,4 @@ dist/*
 !dist/catalog.js
 !dist/catalog.d.ts
 .amp/
+/repos/effect/

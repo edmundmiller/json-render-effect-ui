@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tag="effect@$(node -p 'require("./package-lock.json").packages["node_modules/effect"].version')"
+if [[ ! -d repos/effect/.git ]]; then
+  git clone --depth 1 --branch "$tag" https://github.com/Effect-TS/effect.git repos/effect
+elif ! git -C repos/effect tag --points-at HEAD | grep -Fxq "$tag"; then
+  git -C repos/effect fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+  git -C repos/effect switch --detach "$tag"
+fi
+
+npm ci --prefer-offline

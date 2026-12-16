@@ -160,4 +160,10 @@ const actions: Actions<typeof Message.Type> = {
 
 Tree elements honor `visible`. An item condition on the outer repeat, such as `visible: { $item: 'active' }`, filters rows without renumbering their indices or binding paths.
 
-`npm run check` checks types, `npm test` runs the Effect UI scene, `npm run build` produces the ESM package and declarations, and `npm run demo` builds the standalone example. The package requires Effect 4.2 or later, core 0.23.1 and Zod ^4.3.6.
+## Development
+
+Run `npm ci` and `npm run check` for renderer lint, Effect-aware type checking, tests, the package build and both gzip budgets. `npm run demo` builds the example and docs. The package requires Effect 4.2 or later, core 0.23.1 and Zod ^4.3.6.
+
+`npm run typecheck` runs the [Effect language service](https://github.com/Effect-TS/tsgo) directly without patching the declaration compiler. For an editor that accepts a language server command, use `npx effect-tsgo tsc --lsp --stdio`. The project opts into the unstable `effect/ui` namespace only.
+
+Amp runs `.agents/setup` to install dependencies and shallow-clone the locked Effect release into `repos/effect` for [local source reference](https://effect.website/blog/the-one-weird-git-trick-that-makes-coding-agents-more-effect-ive/). Git ignores the clone. Run `.agents/setup` from the repo root to get the same setup locally or refresh it after upgrading Effect. Checks work without the clone.
