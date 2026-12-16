@@ -1,0 +1,16 @@
+.panes { grid-template-columns: 200px minmax(0, 1fr); }
+aside { position: sticky; top: 12px; align-self: start; }
+aside a { display: block; padding: 8px 4px; }
+section { scroll-margin-top: 24px; }
+section + section { margin-top: 24px; padding-top: 24px; border-top: 1px solid #c7deda; }
+article p, article pre { margin-top: 12px; }
+article header { flex-wrap: wrap; padding-bottom: 0; }
+pre { height: auto; }
+code { overflow-wrap: anywhere; }
+footer { justify-content: space-between; }
+@media (max-width: 760px), (max-height: 480px) {
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  aside { position: static; margin-bottom: 16px; }
+  aside header { padding: 4px 0; }
+  aside a { display: inline-block; margin-right: 8px; padding: 6px 0; font-size: 14px; }
+}

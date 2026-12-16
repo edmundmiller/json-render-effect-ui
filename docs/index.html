@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documentation · json-render-effect-ui</title>
+    <meta name="description" content="Render a JSON scoreboard with Effect UI, wire typed actions and stream patches. Includes a prompt and guide for coding agents." />
+    <link rel="stylesheet" href="/demo/styles.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <strong>json-render-effect-ui</strong>
+        <a href="%BASE_URL%">Live demo</a>
+        <a href="https://github.com/edmundmiller/json-render-effect-ui">GitHub ↗</a>
+      </nav>
+      <h1>From JSON to Effect UI</h1>
+      <p class="subtle">Build the scoreboard from the <a href="%BASE_URL%">demo</a>. JSON chooses the buttons. Your app decides what a click does.</p>
+      <div class="panes">
+        <aside>
+          <header>Documentation</header>
+          <a href="#start">Get started</a>
+          <a href="#catalog">Catalog and views</a>
+          <a href="#actions">Actions and repeats</a>
+          <a href="#errors">Typed errors</a>
+          <a href="#stream">Streaming</a>
+          <a href="#patterns">App patterns</a>
+          <header>Coding agents</header>
+          <a href="#prompt">Copy a prompt</a>
+          <a href="%BASE_URL%agent-guide.md">Agent guide ↗</a>
+        </aside>
+        <article class="card">
+          <section id="start">
+            <h2>Get started</h2>
+            <p>These examples use <strong>json-render-effect-ui 0.2.0</strong> with Effect 4.2 or later, @json-render/core 0.23.1 and Zod ^4.3.6. Version 0.1.0 lacks <code>rendererFor</code> and the typed error APIs.</p>
+            <p>If npm still lists 0.1.0 as latest, install the 0.2.0 release commit:</p>
+            <pre>npm install github:edmundmiller/json-render-effect-ui#c22260902c3173d961ec1e604c3728ef4d09e096</pre>
+            <p>Once npm lists 0.2.0, use <code>npm install json-render-effect-ui@0.2.0</code>.</p>
+            <p>Prefer to hand this to a coding agent? <a href="#prompt">Copy the scoreboard prompt</a> or give it the <a href="%BASE_URL%agent-guide.md">Markdown guide</a>.</p>
+          </section>
+          <section id="catalog">
+            <h2>Catalog and views</h2>
+            <p>Give each allowed component a props decoder and a view with the same name. The renderer resolves expressions before decoding. You can mix synchronous Effect Schema decoders and Zod schemas.</p>
+            <header>scoreboard.ts <button data-copy="example">Copy example</button></header>
+            <pre id="example">import { Result, Schema } from 'effect'
+import { UiSchema } from 'effect/ui'
+import { Html } from 'effect/ui/html'
+import { action, rendererFor, SpecSchema } from 'json-render-effect-ui'
+
+const Message = UiSchema.TaggedEnum({
+  Score: { index: Schema.Int }, Reset: {},
+})
+const components = {
+  List: { props: Schema.Struct({}) },
+  Button: { props: Schema.Struct({ label: Schema.String }) },
+}
+const input = {
+  root: 'list',
+  elements: {
+    list: {
+      type: 'List', props: {}, children: ['score'],
+      repeat: { statePath: '/teams', key: 'id' },
+    },
+    score: {
+      type: 'Button', props: { label: { $item: 'name' } },
+      on: { press: { action: 'score', params: { index: { $index: true } } } },
+    },
+  },
+}
+const decoded = Schema.decodeUnknownResult(SpecSchema)(input)
+const teams = [
+  { id: 'a', name: 'Evergreen', points: 4 },
+  { id: 'b', name: 'Cranberry', points: 3 },
+]
+
+export const Board = Html.component({
+  name: 'Board', message: Message,
+  model: Schema.Struct({ teams: Schema.Array(Schema.Struct({
+    id: Schema.String, name: Schema.String, points: Schema.Int,
+  })) }),
+}).make({
+  init: () =&gt; ({ teams }),
+  update: {
+    Reset: $ =&gt; $.evolve({ teams }),
+    Score: ($, { index }) =&gt; $.evolve({
+      teams: $.model.teams.map((team, i) =&gt; i === index
+        ? { ...team, points: team.points + 1 } : team),
+    }),
+  },
+  view(h, model) {
+    const ui = rendererFor(Message)(components, {
+      List: (_, { children }) =&gt; h.section.children(children),
+      Button: ({ label }, { action }) =&gt;
+        h.button.on('click', action('press')).children([label]),
+    }, {
+      stateModel: { teams: model.teams },
+      actions: {
+        score: action(Schema.Struct({ index: Schema.Int }),
+          ({ index }) =&gt; Message.Score({ index })),
+      },
+    })
+    return decoded.pipe(
+      Result.flatMap(spec =&gt; ui.treeResult(spec)),
+      Result.match({
+        onFailure: error =&gt; h.p.children([error._tag]),
+        onSuccess: list =&gt; h.div.children([
+          list,
+          ...model.teams.map(t =&gt; h.p.children([`${t.name}: ${t.points}`])),
+          h.button.on('click', Message.Reset()).children(['Reset']),
+        ]),
+      }),
+    )
+  },
+})</pre>
+            <p>Mount <code>Board</code> as an Effect UI component. Click Cranberry: its score rises from 3 to 4. Reset restores both scores. The host owns the model and update loop throughout.</p>
+          </section>
+          <section id="actions">
+            <h2>Actions and repeats</h2>
+            <p><code>rendererFor(Message)</code> infers the full message union, including Reset. Inside the button view, <code>action('press')</code> reads <code>on.press</code>. The registry’s <code>action(schema, makeMessage)</code> decodes the params and constructs Score during rendering. The click dispatches it. Keep factories pure and run commands in the host.</p>
+            <p>The List renders once. Its children repeat for every team. For Cranberry, the same expression has two meanings by design:</p>
+            <pre>props:  { label: { $item: 'name' } }  // 'Cranberry'
+params: { path:  { $item: 'name' } }  // '/teams/1/name'
+params: { index: { $index: true } }   // 1</pre>
+            <p>To get the value, read <code>model.teams[index]</code> from the same array you passed to <code>stateModel</code>. Check that the row exists before using it. If a command can outlive a reorder, capture its stable ID first. For edits, <code>$bindItem: 'name'</code> in a prop supplies both the value and a path in <code>bindings</code>.</p>
+          </section>
+          <section id="errors">
+            <h2>Typed errors</h2>
+            <p>Decode a complete input with <code>SpecSchema</code> to check structure. A valid shape can still reference a missing child. Use <code>treeResult</code> for a root and its descendants, or <code>renderResult</code> for one element, such as a card in an ordered array.</p>
+            <pre>const card = ui.renderResult({ type: 'Button', props: { label: 42 } })
+if (Result.isFailure(card)) {
+  console.log(card.failure._tag) // InvalidProps
+}</pre>
+            <p>Check the <code>RenderError</code> tag: <code>InvalidExpression</code> means resolution failed, <code>InvalidProps</code> means decoding failed, and <code>InvalidActionParams</code> points to the action. The plain <code>tree</code> and <code>render</code> methods throw. Exceptions in your own views and factories still escape the Result.</p>
+          </section>
+          <section id="stream">
+            <h2>Streaming</h2>
+            <p>In a host command or subscription, feed <code>specStream</code> an async iterable of strings or UTF-8 bytes. Send one JSON patch per line. For example, these two lines build an empty List:</p>
+            <pre>{"op":"add","path":"/root","value":"list"}
+{"op":"add","path":"/elements/list","value":{"type":"List","props":{}}}</pre>
+            <p>Add Received and Failed to your host messages. This adapter maps the lazy stream to those messages:</p>
+            <pre>import type { Spec } from '@json-render/core'
+import { Schema, Stream } from 'effect'
+import { UiSchema } from 'effect/ui'
+import { specStream } from 'json-render-effect-ui'
+
+class Frame {
+  constructor(readonly spec: Spec, readonly loading: boolean) {}
+}
+const Message = UiSchema.TaggedEnum({
+  Received: { frame: Schema.instanceOf(Frame) },
+  Failed: { reason: Schema.String },
+})
+export const messages = (chunks: AsyncIterable&lt;string | Uint8Array&gt;) =&gt;
+  specStream(chunks).pipe(
+    Stream.map(({ spec, loading }) =&gt;
+      Message.Received({ frame: new Frame(spec, loading) })),
+    Stream.catch(error =&gt; Stream.succeed(
+      Message.Failed({ reason: String(error.cause) }),
+    )),
+  )</pre>
+            <p>Store each snapshot and pass <code>loading</code> alongside <code>stateModel</code> in the renderer options. While loading, defer buttons until their actions arrive. Missing nodes can appear later. The final frame switches back to strict rendering. On failure, clear loading and show an error instead of waiting for a final frame.</p>
+          </section>
+          <section id="patterns">
+            <h2>App patterns</h2>
+            <p><strong>Scoring notes.</strong> Keep each validated card’s type and props. Map the array through <code>renderResult</code> in order so one bad card can show its own fallback.</p>
+            <p><strong>Coaching reports.</strong> Render nested sections with <code>treeResult</code>. If analysis arrives later, read <code>annotation('vision')</code> on the moment element and check its shape and freshness before display.</p>
+            <p><strong>Move recommendations.</strong> Give local and generated moves one catalog. Route Play to a host message and recheck legality against the current board.</p>
+            <p><strong>Scheduling.</strong> Render proposed times as choices. Let the host check availability and confirmation before it books anything.</p>
+          </section>
+          <section id="prompt">
+            <h2>Give this to a coding agent</h2>
+            <header><a href="%BASE_URL%agent-guide.md">Agent guide (Markdown)</a> <button data-copy="task">Copy prompt</button></header>
+            <pre id="task">Build a two-team scoreboard in this Effect UI app with json-render-effect-ui 0.2.0. If npm only offers 0.1.0, install github:edmundmiller/json-render-effect-ui#c22260902c3173d961ec1e604c3728ef4d09e096. Define List and Button props with Effect Schema and matching HTML views. Decode the complete JSON tree with SpecSchema, then use rendererFor(Message) and treeResult with a visible error fallback. Use renderResult for individual cards.
+
+Repeat the button over /teams keyed by id. Read the label with $item in props. In action params $item produces a path, so pass $index and look up the team in the same array used for stateModel. Map press through action(schema, makeMessage) to a Score message. Only the host update changes scores. If input streams, map specStream frames and failures to host messages and pass loading to the renderer.
+
+Typecheck and show that clicking the second team changes only its score, including after reorder. Test an invalid label and an empty list.</pre>
+          </section>
+        </article>
+      </div>
+      <footer><a href="%BASE_URL%">← Live demo</a><a href="#start">Back to start ↑</a></footer>
+    </main>
+    <script type="module" src="./copy.js"></script>
+  </body>
+</html>
