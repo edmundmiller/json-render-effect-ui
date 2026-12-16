@@ -55,7 +55,30 @@ Use trusted, validated specs. A single-item array works like a single action. Em
 
 `rendererFor(Message)` infers the whole host message union, even when a view sends only one variant. Mix Zod and synchronous Effect Schema decoders in the same component registry. The renderer resolves expressions before decoding props and action params.
 
+```ts
+import { Result, Schema } from 'effect'
+import { UiSchema } from 'effect/ui'
+import { action, rendererFor, SpecSchema } from 'json-render-effect-ui'
+
+const Message = UiSchema.TaggedEnum({ Select: { index: Schema.Int }, Reset: {} })
+const ui = rendererFor(Message)(
+  { Button: { props: Schema.Struct({ label: Schema.String }) } },
+  { Button: ({ label }, { action }) => h.button.on('click', action('press')).children([label]) },
+  { actions: { select: action(Schema.Struct({ index: Schema.Int }), ({ index }) => Message.Select({ index })) } },
+)
+
+return Schema.decodeUnknownResult(SpecSchema)(input).pipe(
+  Result.flatMap(spec => ui.treeResult(spec)),
+  Result.match({
+    onSuccess: view => view,
+    onFailure: error => h.p.children([`Could not display this page: ${error._tag}`]),
+  }),
+)
+```
+
 `SpecSchema` checks the shape of a complete spec and rejects conflicting visibility conditions. It preserves annotations and unresolved expressions. The renderer checks references and catalog membership. `treeResult` and `renderResult` return a `Result` with a tagged `RenderError` for renderer failures. `InvalidExpression` identifies a failure while resolving expressions, while `InvalidProps` means the resolved values failed decoding. Both include the component, tree ID and original cause. With `skipUnknown`, an unsupported root is a successful `null`. The original `tree` and `render` still throw.
+
+Exceptions from host views and ordinary factories still propagate. For a sequence, `action(schema, make)` validates each step against the latest state when the host runs it. A late `InvalidActionParams` is thrown there, after the render result has returned.
 
 ## Display saved trees
 

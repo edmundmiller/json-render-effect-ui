@@ -126,6 +126,7 @@ export type RenderError = MissingElement | RepeatedElement | UnknownComponent | 
 type Factory<M> = (params: Record<string, unknown>) => M;
 export type Actions<M> = Record<string, M | Factory<M>>;
 export type ActionStep<M> = (stateModel: Record<string, unknown>) => M;
+export declare function action<P, M>(schema: Schema.Decoder<P>, make: (params: P) => M): Factory<M>;
 type Context<M> = {
     loading: boolean;
     children: View.Content<M>[];

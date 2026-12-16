@@ -91,6 +91,17 @@ function attempt(run) {
         throw error;
     }
 }
+class ParamsError extends Data.TaggedError('ParamsError') {
+}
+export function action(schema, make) {
+    const decode = Schema.decodeUnknownResult(schema);
+    return params => {
+        const result = decode(params);
+        if (Result.isFailure(result))
+            throw new ParamsError({ cause: result.failure });
+        return make(result.success);
+    };
+}
 function isFactory(entry) {
     return typeof entry === 'function';
 }
@@ -110,7 +121,14 @@ function prepare(binding, actions, ctx, location) {
     return (stateModel) => {
         const current = { ...ctx, stateModel };
         const resolved = resolve(location, () => params.map(([key, value]) => [key, resolveActionParam(value, current)]));
-        return message(Object.fromEntries(resolved));
+        try {
+            return message(Object.fromEntries(resolved));
+        }
+        catch (error) {
+            if (!(error instanceof ParamsError))
+                throw error;
+            fail(new InvalidActionParams({ ...location, message: `Invalid params for ${binding.action}`, cause: error.cause }));
+        }
     };
 }
 function repeatChildren(repeat, ctx, location, filter, children) {

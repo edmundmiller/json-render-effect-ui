@@ -4,7 +4,7 @@ import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing'
 import { UiSchema, View } from 'effect/ui'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { renderer, type Actions } from '../src/index'
+import { action, renderer, type Actions } from '../src/index'
 import { Demo } from '../demo/renderer-demo'
 import { notes, cards } from '../demo/catalog'
 
@@ -155,7 +155,7 @@ test('one click runs actions in order and later params see earlier writes', () =
       Run: { run: Schema.declare((value): value is (text: string) => string => Predicate.isFunction(value)) },
     })
     const actions: Actions<typeof Message.Type> = {
-      append: ({ text }) => Message.Append({ text: z.string().parse(text) }),
+      append: action(Schema.Struct({ text: Schema.String }), ({ text }) => Message.Append({ text })),
       mark: Message.Append({ text: '!' }),
     }
     const apply = (text: string, msg: typeof Message.Type): string =>

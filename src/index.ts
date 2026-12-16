@@ -113,6 +113,17 @@ type Factory<M> = (params: Record<string, unknown>) => M
 export type Actions<M> = Record<string, M | Factory<M>>
 export type ActionStep<M> = (stateModel: Record<string, unknown>) => M
 
+class ParamsError extends Data.TaggedError('ParamsError')<{ cause: Schema.SchemaError }> {}
+
+export function action<P, M>(schema: Schema.Decoder<P>, make: (params: P) => M): Factory<M> {
+  const decode = Schema.decodeUnknownResult(schema)
+  return params => {
+    const result = decode(params)
+    if (Result.isFailure(result)) throw new ParamsError({ cause: result.failure })
+    return make(result.success)
+  }
+}
+
 function isFactory<M>(entry: M | Factory<M>): entry is Factory<M> {
   return typeof entry === 'function'
 }
@@ -131,7 +142,12 @@ function prepare<M>(binding: ActionBinding, actions: Actions<M>, ctx: PropResolu
   return (stateModel) => {
     const current = { ...ctx, stateModel }
     const resolved = resolve(location, () => params.map(([key, value]) => [key, resolveActionParam(value, current)]))
-    return message(Object.fromEntries(resolved))
+    try {
+      return message(Object.fromEntries(resolved))
+    } catch (error) {
+      if (!(error instanceof ParamsError)) throw error
+      fail(new InvalidActionParams({ ...location, message: `Invalid params for ${binding.action}`, cause: error.cause }))
+    }
   }
 }
 

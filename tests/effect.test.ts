@@ -3,7 +3,7 @@ import { Result, Schema } from 'effect'
 import { UiSchema, View } from 'effect/ui'
 import { expect, expectTypeOf, test } from 'vitest'
 import { z } from 'zod'
-import { InvalidProps, renderer, rendererFor, SpecSchema, UnknownComponent } from '../src/index'
+import { action, InvalidActionParams, InvalidProps, renderer, rendererFor, SpecSchema, UnknownComponent, type ActionStep } from '../src/index'
 
 const Message = UiSchema.TaggedEnum({ Select: { index: Schema.Int }, Reset: {} })
 const ui = rendererFor(Message)(
@@ -23,7 +23,7 @@ const ui = rendererFor(Message)(
   {
     stateModel: { count: '4', index: 7 },
     actions: {
-      select: ({ index }) => Message.Select({ index: Schema.decodeUnknownSync(Schema.Int)(index) }),
+      select: action(Schema.Struct({ index: Schema.Int }), ({ index }) => Message.Select({ index })),
       reset: Message.Reset(),
     },
   },
@@ -50,6 +50,10 @@ test('decoding preserves annotations and bindings until render, including unsupp
 test('results identify the failing element, event and decoder without catching host exceptions', () => {
   const press = { action: 'select', params: { index: 1.5 } }
   const tree = (b: UIElement) => ui.treeResult({ root: 'b', elements: { b } })
+  expect(tree({ ...button, on: { press } })).toMatchObject({ failure: {
+    _tag: 'InvalidActionParams', id: 'b', component: 'Button', event: 'press', action: 'select',
+    cause: expect.any(Schema.SchemaError),
+  } })
   expect(tree({ ...button, props: {} })).toMatchObject({ failure: { _tag: 'InvalidProps', id: 'b', cause: expect.any(Schema.SchemaError) } })
   expect(tree({ ...button, on: {} })).toMatchObject({ failure: { _tag: 'MissingAction', event: 'press' } })
   expect(tree({ ...button, on: { press: { action: 'absent' } } })).toMatchObject({ failure: { _tag: 'UnknownAction', action: 'absent' } })
@@ -89,4 +93,17 @@ test('nested throwing renderers and host factories retain their own exceptions',
     Button: (_, { action }) => View.text(action('press')),
   }, { actions: { select: () => { throw error } } })
   expect(() => host.render(button)).toThrow(error)
+})
+
+test('a deferred sequence step throws the public error when the latest state fails validation', () => {
+  let steps: readonly ActionStep<string>[] = []
+  const host = rendererFor(Schema.String)({ Button: { props: Schema.Struct({}) } }, {
+    Button: (_, { action }) => View.text(action('press')),
+  }, {
+    actions: { select: action(Schema.Struct({ index: Schema.Int }), ({ index }) => String(index)) },
+    sequence: captured => { steps = captured; return 'run' },
+  })
+  host.render({ ...button, on: { press: [button.on.press, button.on.press] } })
+  expect(steps[0]!({ index: 4 })).toBe('4')
+  expect(() => steps[1]!({ index: 'bad' })).toThrow(InvalidActionParams)
 })
