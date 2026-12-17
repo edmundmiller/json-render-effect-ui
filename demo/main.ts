@@ -5,7 +5,6 @@ import { streamSpec } from '../src/index'
 import { board, Frame, Message, Preview, starter } from './preview'
 
 const code = document.querySelector('pre')!
-const status = document.querySelector('#status')!
 const examples = { board, starter }
 let selected = board
 let run = 0
@@ -16,29 +15,39 @@ async function* patches({ root, elements }: Spec, id: number, instant: boolean) 
     ...Object.entries(elements).map(([key, value]) => ({ op: 'add', path: `/elements/${key}`, value })),
   ]
   for (const patch of operations) {
+    const block = document.createElement('span')
+    code.append(block)
     const text = JSON.stringify(patch, null, 2).replace(/\{\n +("[^"\n]+": (?:"[^"\n]*"|true))\n +\}/g, '{ $1 }')
-    for (const token of text.split(/("(?:[^"\\]|\\.)*")/)) {
+    const tokens = text.split(/("(?:[^"\\]|\\.)*")/)
+    for (const [i, token] of tokens.entries()) {
       if (id !== run) return
-      const part = document.createElement(token.startsWith('"') ? 'b' : 'span')
+      const part = document.createElement('span')
+      if (token.startsWith('"')) part.className = tokens[i + 1]?.startsWith(':') ? 'key' : 'value'
       part.textContent = token
-      code.append(part)
+      block.append(part)
       if (!instant) {
         code.scrollTop = code.scrollHeight
         if (token.startsWith('"')) await new Promise(resolve => setTimeout(resolve, 88))
       }
     }
-    code.append('\n')
+    block.append('\n')
     yield JSON.stringify(patch) + '\n'
   }
 }
 
 Effect.gen(function* () {
-  const preview = yield* BrowserHost.mountEffect(Preview, {}, document.querySelector('#root')!, { head: false })
+  const message = document.querySelector('#message')!
+  const preview = yield* BrowserHost.mountEffect(Preview, {}, document.querySelector('#root')!, {
+    head: false,
+    onEmit(event) {
+      message.textContent = event._tag === 'Voted' ? `Voted({ index: ${event.index} })` : `${event._tag}()`
+    },
+  })
   async function play(spec: Spec, instant = false) {
     const id = ++run
     selected = spec
     code.replaceChildren()
-    status.textContent = 'Streaming…'
+    message.replaceChildren()
     for (const [key, example] of Object.entries(examples)) {
       document.getElementById(key)!.setAttribute('aria-pressed', String(example === spec))
     }
@@ -48,11 +57,12 @@ Effect.gen(function* () {
         preview.send(Message.Received({ frame: new Frame(frame.spec, frame.loading) }))
       }
       if (id === run) {
-        code.scrollTop = code.scrollHeight
-        status.textContent = 'Complete'
+        const last = code.lastElementChild as HTMLElement
+        last.className = 'final-patch'
+        code.scrollTop = last.offsetTop
       }
     } catch (error) {
-      if (id === run) status.textContent = 'Stream failed. Replay to retry.'
+      if (id === run) message.textContent = 'Stream failed. Replay to retry.'
       console.error(error)
     }
   }

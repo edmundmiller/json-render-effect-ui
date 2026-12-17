@@ -4,35 +4,38 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>json-render for Effect UI</title>
-    <meta name="description" content="Watch a JSON spec stream into a typed Effect UI view, then try its actions." />
     <link rel="stylesheet" href="/demo/styles.css" />
   </head>
   <body>
     <main>
-      <nav>
-        <strong>json-render-effect-ui</strong>
+      <header>
+        <h1>json-render <span>/</span> Effect UI</h1>
+        <div class="examples" role="group" aria-label="Example">
+          <button id="board" aria-pressed="true">Topic poll</button>
+          <button id="starter" aria-pressed="false">Check-in</button>
+        </div>
+        <button id="replay"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></svg>Replay</button>
+      </header>
+      <div class="demo">
+        <section aria-labelledby="spec-label">
+          <h2 id="spec-label">JSON spec</h2>
+          <pre tabindex="0" aria-label="Streaming JSON patches"></pre>
+        </section>
+        <section aria-labelledby="preview-label">
+          <h2 id="preview-label">Effect UI</h2>
+          <div class="preview">
+            <div id="root"></div>
+            <output id="message" aria-label="Last Effect UI message"></output>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <code><a href="%BASE_URL%docs/#start">npm install json-render-effect-ui</a></code>
+        <span>Demo · v0.2.0</span>
         <a href="%BASE_URL%docs/">Docs</a>
-        <a href="https://www.npmjs.com/package/json-render-effect-ui">npm ↗</a>
-        <a href="https://github.com/edmundmiller/json-render-effect-ui">GitHub ↗</a>
-      </nav>
-      <h1>Agents write the UI.</h1>
-      <p class="subtle">Stream JSON into a typed Effect UI view. json-render supports React, Vue, and now Effect UI.</p>
-      <div class="controls">
-        <button id="board" aria-pressed="true">Scoreboard</button>
-        <button id="starter" aria-pressed="false">Starter</button>
-        <button id="replay">↻ Replay</button>
-      </div>
-      <div class="panes">
-        <section>
-          <header>JSON spec <span id="status" role="status"></span></header>
-          <pre tabindex="0" aria-label="SpecStream patches"></pre>
-        </section>
-        <section>
-          <header>Effect UI <span>Live preview</span></header>
-          <div id="root"></div>
-        </section>
-      </div>
-      <footer><a href="%BASE_URL%docs/#start">Install json-render-effect-ui</a><span>Demo · v0.2.0</span></footer>
+        <a href="https://www.npmjs.com/package/json-render-effect-ui">npm</a>
+        <a href="https://github.com/edmundmiller/json-render-effect-ui">GitHub</a>
+      </footer>
     </main>
     <script type="module" src="/demo/main.ts"></script>
   </body>

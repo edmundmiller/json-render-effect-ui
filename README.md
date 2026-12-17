@@ -28,7 +28,7 @@ const ui = renderer(starterCatalog.data.components, {
 
 ## Run the demo
 
-Run `npm ci` and `npm run dev`. The demo replays local JSON patches through `streamSpec`, with no model request or API key. Scoreboard adds a repeated `Row` to the starter catalog. Give a team points to see `$index` resolve against the current standings. Starter uses only catalog components for a live vote. Replay resets the selected example. The [binding example](demo/renderer-demo.ts) remains covered by the scene tests.
+Run `npm ci` and `npm run dev`. The demo replays local JSON patches through `streamSpec`, with no model request or API key. Topic poll adds a repeated `Row` to the starter catalog. Vote for Streams twice to move it into first place, then vote again to see `$index` change from 1 to 0. Check-in uses only starter components. Replay resets the selected example. The [binding example](demo/renderer-demo.ts) remains covered by the scene tests.
 
 `npm run dev` builds the docs before starting Vite. Run `npm run docs` after editing the guide and refresh `/docs/`. The Astro site adapts the [Effect website](https://github.com/Effect-TS/website/tree/8db5a6179a41ed4c42f660a677bf834f2bb42fb6/apps/web) `DocShell`, sidebar components, Tailwind theme and Expressive Code configuration for a single guide.
 
